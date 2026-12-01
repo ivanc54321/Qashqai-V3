@@ -66,7 +66,7 @@ interface VoiceAssistantOverlayProps {
 }
 
 const QUICK_COMMANDS = [
-  'Play KISS FM',
+  'Play BBC Radio 1Xtra',
   'Navigate to Westwood Cross',
   'Speed cameras?',
   'Tyre pressure',

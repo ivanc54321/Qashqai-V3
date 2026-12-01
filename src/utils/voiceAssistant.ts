@@ -141,7 +141,7 @@ export async function processVoiceCommand(
 
   if (!cleaned) {
     return {
-      reply: 'Yes, I am listening. Try saying Play KISS FM, Navigate to Westwood Cross, or Sport mode.',
+      reply: 'Yes, I am listening. Try saying Play BBC Radio 1Xtra, Navigate to Westwood Cross, or Sport mode.',
       source: 'offline',
     };
   }
@@ -223,11 +223,11 @@ export async function processVoiceCommand(
     }
   }
   if (/\b(play radio|turn on radio|start radio)\b/i.test(lower)) {
-    actions.playRadioStation('kiss');
+    actions.playRadioStation('1xtra');
     return {
-      reply: 'Playing KISS FM.',
+      reply: 'Playing BBC Radio 1Xtra.',
       source: 'offline',
-      actionBadge: 'KISS FM',
+      actionBadge: 'BBC Radio 1Xtra',
     };
   }
 
@@ -482,7 +482,7 @@ export async function processVoiceCommand(
   }
 
   return {
-    reply: `I didn't recognise "${cleaned}". Try "Play KISS FM", "Navigate to Margate", "Set temp to 20", or add a Gemini API key in the gear icon for general AI chat.`,
+    reply: `I didn't recognise "${cleaned}". Try "Play BBC Radio 1Xtra", "Navigate to Margate", "Set temp to 20", or add a Gemini API key in the gear icon for general AI chat.`,
     source: 'offline',
   };
 }

@@ -116,7 +116,7 @@ export function App() {
   const [passengerSeatHeat, setPassengerSeatHeat] = useState<boolean>(false);
   const [volume, setVolume] = useState<number>(80);
   const [radioLive, setRadioLive] = useState<boolean>(false);
-  const [nowPlayingLabel, setNowPlayingLabel] = useState<string>('KISS FM');
+  const [nowPlayingLabel, setNowPlayingLabel] = useState<string>('BBC Radio 1Xtra');
   const [isAudioPlaying, setIsAudioPlaying] = useState<boolean>(false);
   const toggleMiniPlayRef = useRef<(() => void) | null>(null);
   const jumpToParkedRef = useRef<((coords: string) => void) | null>(null);
@@ -396,7 +396,7 @@ export function App() {
           />
         </section>
 
-        {/* Driving HUD Overlay (P R N D, Speedometer, Drive Mode, Speed Camera Radar & Reverse Assist) */}
+        {/* Driving HUD Overlay (Speed Camera Radar & Reverse Assist) */}
         <section
           className={`pointer-events-none absolute top-0 left-0 z-20 flex flex-col items-center transition-all duration-300 ${
             showMobileLanding ? 'hidden' : ''
@@ -469,94 +469,9 @@ export function App() {
               )}
             </div>
 
-            {/* P R N D Gear Selector */}
-            <div className="flex items-center gap-1 rounded-full border border-white/10 bg-black/60 px-2 py-1 backdrop-blur-md">
-              {(['P', 'R', 'N', 'D'] as Gear[]).map((g) => (
-                <button
-                  key={g}
-                  type="button"
-                  onClick={() => handleSelectGear(g)}
-                  className={`h-6 w-6 rounded-full text-xs font-bold transition cursor-pointer ${
-                    gear === g
-                      ? 'bg-white text-black shadow-sm'
-                      : 'text-zinc-500 hover:text-zinc-200'
-                  }`}
-                >
-                  {g}
-                </button>
-              ))}
-            </div>
           </div>
 
-          {/* Speedometer + Drive Mode */}
-          <div
-            className={`pointer-events-auto flex ${
-              layoutMode === 'vertical-mobile'
-                ? 'w-full items-center justify-between px-1 mt-0.5'
-                : 'flex-col items-center mt-1'
-            }`}
-          >
-            <div className={`flex ${layoutMode === 'vertical-mobile' ? 'items-baseline gap-1.5' : 'flex-col items-center'}`}>
-              <div
-                className={`font-light tracking-tight leading-none tabular-nums transition ${
-                  layoutMode === 'horizontal-mobile'
-                    ? 'text-3xl'
-                    : layoutMode === 'vertical-mobile'
-                      ? 'text-4xl'
-                      : 'text-6xl'
-                } ${isOverSpeed ? 'text-red-400' : 'text-white'}`}
-              >
-                {displayedSpeed}
-              </div>
-              <div className="mt-0.5 text-[11px] font-medium uppercase tracking-widest text-zinc-400">
-                mph
-              </div>
-            </div>
-            <div
-              className={`flex items-center gap-1 rounded-full border border-white/10 bg-black/50 p-0.5 backdrop-blur-md ${
-                layoutMode === 'vertical-mobile' ? 'mt-0' : layoutMode === 'horizontal-mobile' ? 'mt-1.5' : 'mt-2.5'
-              }`}
-            >
-              {(['Eco', 'Comfort', 'Sport'] as DriveMode[]).map((mode) => (
-                <button
-                  key={mode}
-                  type="button"
-                  onClick={() => setDriveMode(mode)}
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition cursor-pointer ${
-                    driveMode === mode
-                      ? 'bg-white/15 text-white'
-                      : 'text-zinc-500 hover:text-zinc-300'
-                  }`}
-                >
-                  {mode}
-                </button>
-              ))}
-            </div>
-          </div>
 
-          {/* Speed Camera Proximity Alert Pill */}
-          {nearestCamera && gear === 'D' && (
-            <div
-              className={`pointer-events-auto mt-3 flex items-center gap-2 rounded-2xl border px-3 py-1.5 text-[11px] backdrop-blur-xl shadow-lg transition ${
-                isOverSpeed
-                  ? 'border-red-500/60 bg-red-950/75 text-red-100 animate-pulse'
-                  : 'border-amber-400/30 bg-black/70 text-zinc-200'
-              }`}
-            >
-              <Camera className={`h-3.5 w-3.5 shrink-0 ${isOverSpeed ? 'text-red-400' : 'text-amber-400'}`} />
-              <span className="truncate max-w-[160px] font-medium">
-                {nearestCamera.camera.name}
-              </span>
-              <span className="font-mono text-[10px] text-zinc-300">
-                {nearestCamera.meters < 1000
-                  ? `${Math.round(nearestCamera.meters)}m`
-                  : `${(nearestCamera.meters / 1609.34).toFixed(1)}mi`}
-              </span>
-              <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-red-500 bg-white text-[9px] font-black text-zinc-950">
-                {activeCameraLimit}
-              </span>
-            </div>
-          )}
 
           {/* Parked Car Pin Quick Chip when in P */}
           {gear === 'P' && parkedPin && (
@@ -682,6 +597,8 @@ export function App() {
               layoutMode={layoutMode}
               gear={gear}
               speedMph={displayedSpeed}
+              driveMode={driveMode}
+              onDriveModeChange={setDriveMode}
               cabinCamActive={cabinCamActive}
               onCabinCamActiveChange={setCabinCamActive}
               onCabinGesture={handleCabinGesture}

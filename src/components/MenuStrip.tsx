@@ -89,6 +89,8 @@ interface MenuStripProps {
   layoutMode?: LayoutMode;
   gear: 'P' | 'R' | 'N' | 'D';
   speedMph: number;
+  driveMode: 'Eco' | 'Comfort' | 'Sport';
+  onDriveModeChange: (mode: 'Eco' | 'Comfort' | 'Sport') => void;
   cabinCamActive: boolean;
   onCabinCamActiveChange: (active: boolean) => void;
   onCabinGesture: (gesture: DetectedGesture) => void;
@@ -140,6 +142,8 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
   layoutMode = 'horizontal-tablet',
   gear,
   speedMph,
+  driveMode,
+  onDriveModeChange,
   cabinCamActive,
   onCabinCamActiveChange,
   onCabinGesture,
@@ -713,7 +717,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
       <div className={isCollapsed ? 'hidden' : `flex h-full w-full flex-col ${isCompact ? 'gap-1.5' : 'gap-2.5'}`}>
         {/* Sleek Top Status Bar + Tab Switcher */}
         <div
-          className={`flex items-center justify-between gap-2 rounded-2xl border border-white/10 bg-black/65 backdrop-blur-xl shadow-xl ${
+          className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-black/65 backdrop-blur-xl shadow-xl ${
             isCompact ? 'px-2.5 py-1.5' : 'px-3.5 py-2'
           }`}
         >
@@ -759,7 +763,40 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
             })}
           </div>
 
-          <div className="flex items-center gap-1.5 text-xs text-zinc-300 shrink-0">
+          <div className="ml-auto flex items-center gap-1.5 text-xs text-zinc-300 shrink-0">
+            <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label="Speed and drive mode">
+              <div className="flex items-baseline gap-1 whitespace-nowrap">
+                <span
+                  className={`${isCompact ? 'text-xs' : 'text-sm'} font-semibold tabular-nums ${
+                    isOverSpeed ? 'text-red-400' : 'text-white'
+                  }`}
+                >
+                  {speedMph}
+                </span>
+                <span className="text-[9px] font-medium uppercase tracking-widest text-zinc-400">
+                  mph
+                </span>
+              </div>
+              <div className="flex items-center gap-0.5 rounded-full border border-white/10 bg-black/50 p-0.5 backdrop-blur-md">
+                {(['Eco', 'Comfort', 'Sport'] as const).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => onDriveModeChange(mode)}
+                    aria-pressed={driveMode === mode}
+                    className={`rounded-full ${isCompact ? 'px-1.5' : 'px-2.5'} py-0.5 ${
+                      isCompact ? 'text-[10px]' : 'text-[11px]'
+                    } font-medium transition cursor-pointer ${
+                      driveMode === mode
+                        ? 'bg-white/15 text-white'
+                        : 'text-zinc-500 hover:text-zinc-300'
+                    }`}
+                  >
+                    {mode}
+                  </button>
+                ))}
+              </div>
+            </div>
             <Bluetooth className="hidden md:block h-3.5 w-3.5 text-sky-400" />
             <Wifi className="hidden md:block h-3.5 w-3.5 text-zinc-300" />
             <span className="hidden sm:inline text-[11px] text-zinc-400">11°C</span>
@@ -1007,7 +1044,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
             {/* Floating Top-Left: Blue Turn-by-Turn Card + UK Speed Limit + Camera Badge */}
             <div
               className={`absolute left-3 top-3 flex flex-col gap-2 ${
-                layoutMode === 'vertical-mobile' ? 'max-w-[148px]' : 'max-w-[240px]'
+                layoutMode === 'vertical-mobile' ? 'w-[148px] max-w-[148px]' : 'max-w-[240px]'
               }`}
             >
               <div
@@ -1025,18 +1062,29 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div
+                className={`flex min-w-0 gap-2 ${
+                  layoutMode === 'vertical-mobile' ? 'flex-col items-start' : 'items-center'
+                }`}
+              >
                 <div
-                  className={`flex h-10 w-10 items-center justify-center rounded-full border-[3.5px] border-red-500 bg-white text-xs font-black text-zinc-950 shadow-lg ${
+                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-[3.5px] border-red-500 bg-white text-xs font-black text-zinc-950 shadow-lg ${
                     isOverSpeed ? 'animate-pulse ring-4 ring-red-500/50' : ''
                   }`}
                 >
                   {speedLimit}
                 </div>
                 {nearestCamera && (
-                  <div className="flex items-center gap-1.5 rounded-full border border-amber-400/40 bg-black/80 px-2.5 py-1 text-[10px] font-semibold text-amber-200 backdrop-blur-md shadow-lg">
-                    <Camera className="h-3 w-3 text-amber-400" />
-                    <span>
+                  <div
+                    className={`flex min-w-0 items-center gap-1.5 rounded-full border border-amber-400/40 bg-black/80 px-2.5 py-1 text-[10px] font-semibold text-amber-200 backdrop-blur-md shadow-lg ${
+                      layoutMode === 'vertical-mobile' ? 'w-full' : 'flex-1'
+                    }`}
+                  >
+                    <Camera className="h-3 w-3 shrink-0 text-amber-400" />
+                    <span className="min-w-0 truncate" title={nearestCamera.camera.name}>
+                      {nearestCamera.camera.name}
+                    </span>
+                    <span className="shrink-0">
                       {nearestCamera.meters < 1000
                         ? `${Math.round(nearestCamera.meters)}m`
                         : `${(nearestCamera.meters / 1609.34).toFixed(1)}mi`}

@@ -13,20 +13,6 @@ export interface RadioStation {
 export const RADIO_STATIONS: RadioStation[] = [
   // Urban, Hip-Hop, Grime, R&B & UK Beats
   {
-    id: 'kiss',
-    name: 'KISS FM',
-    shortName: 'KISS',
-    subtitle: '100 FM • UK Live',
-    category: 'urban',
-    gradient: 'from-pink-500 via-fuchsia-600 to-purple-800',
-    streams: [
-      'https://stream-al.planetradio.co.uk/kissnational.aac',
-      'https://stream-mz.planetradio.co.uk/kissnational.aac',
-      'https://edge-bauerall-01-gos2.sharp-stream.com/kissnational.mp3',
-      'https://edge-bauerall-01-gos2.sharp-stream.com/kissnational.aac',
-    ],
-  },
-  {
     id: '1xtra',
     name: 'BBC Radio 1Xtra',
     shortName: '1XTRA',
