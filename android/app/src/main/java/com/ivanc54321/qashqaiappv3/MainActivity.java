@@ -1,4 +1,4 @@
-package com.ivanc54321.cardashboard;
+package com.ivanc54321.qashqaiappv3;
 
 import android.os.Bundle;
 import android.view.WindowManager;

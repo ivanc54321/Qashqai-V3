@@ -11,9 +11,6 @@ import {
   Volume2,
   VolumeX,
   Flame,
-  LocateFixed,
-  Moon,
-  Sun,
   Camera,
   Play,
   Pause,
@@ -73,11 +70,9 @@ export function App() {
     trunkOpen: false,
   });
   const [activeTab, setActiveTab] = useState<TabKey>('navigation');
-  const [cameraPreset, setCameraPreset] = useState<CameraPreset>(() =>
-    detectLayoutMode() !== 'horizontal-tablet' ? 'landing' : 'navigation'
-  );
+  const [cameraPreset, setCameraPreset] = useState<CameraPreset>('overview');
   const [presetTrigger, setPresetTrigger] = useState<number>(1);
-  const [menuCollapsed, setMenuCollapsed] = useState<boolean>(false);
+  const [menuCollapsed, setMenuCollapsed] = useState<boolean>(true);
 
   // Tesla-style driving HUD state
   const [gear, setGear] = useState<Gear>('D');
@@ -412,49 +407,13 @@ export function App() {
                   : 'w-[38%] min-w-[260px] pt-4 px-5'
           }`}
         >
-          {/* Top-left headlight, GPS, & Night Dim indicators */}
+          {/* Top-left status indicators */}
           <div
             className={`pointer-events-auto flex w-full items-center justify-between ${
               layoutMode === 'horizontal-tablet' ? 'mb-2' : 'mb-1'
             }`}
           >
             <div className="flex items-center gap-1.5">
-              <span
-                className={`flex h-7 w-7 items-center justify-center rounded-lg border text-xs transition ${
-                  hotspotState.headlights
-                    ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-400'
-                    : 'border-white/10 bg-white/5 text-zinc-500'
-                }`}
-                title="Headlights"
-              >
-                <Lightbulb className="h-3.5 w-3.5" />
-              </span>
-              <button
-                type="button"
-                onClick={() => setGpsActive((v) => !v)}
-                className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[10px] font-semibold transition cursor-pointer ${
-                  gpsActive
-                    ? 'border-sky-400/40 bg-sky-500/15 text-sky-300'
-                    : 'border-white/10 bg-white/5 text-zinc-400 hover:bg-white/10 hover:text-white'
-                }`}
-                title="Toggle live device GPS speed & location"
-              >
-                <LocateFixed className="h-3 w-3" />
-                <span>{gpsActive ? 'GPS On' : 'Use GPS'}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setNightDim((d) => !d)}
-                className={`flex h-7 w-7 items-center justify-center rounded-lg border transition cursor-pointer ${
-                  nightDim
-                    ? 'border-indigo-400/40 bg-indigo-500/20 text-indigo-300'
-                    : 'border-white/10 bg-white/5 text-zinc-400 hover:bg-white/10 hover:text-white'
-                }`}
-                title="Toggle Night Dimmer"
-                aria-label="Toggle Night Dimmer"
-              >
-                {nightDim ? <Moon className="h-3.5 w-3.5" /> : <Sun className="h-3.5 w-3.5" />}
-              </button>
               {cabinCamActive && (
                 <button
                   type="button"

@@ -1,10 +1,10 @@
 apply plugin: 'com.android.application'
 
 android {
-    namespace = "com.ivanc54321.cardashboard"
+    namespace = "com.ivanc54321.qashqaiappv3"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
-        applicationId "com.ivanc54321.cardashboard"
+        applicationId "com.ivanc54321.qashqaiappv3"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
