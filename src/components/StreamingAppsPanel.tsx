@@ -7,16 +7,29 @@ import {
   X,
   Music2,
   Tv,
+  Disc3,
+  UserPlus,
+  LogIn,
 } from 'lucide-react';
 import {
   DEFAULT_SPOTIFY_PRESETS,
   DEFAULT_YOUTUBE_PRESETS,
+  DEFAULT_YTMUSIC_PRESETS,
   type SpotifyPreset,
   type YouTubePreset,
 } from '../data/qashqaiData';
 
 const SPOTIFY_STORAGE_KEY = 'qashqai_custom_spotify_v1';
 const YOUTUBE_STORAGE_KEY = 'qashqai_custom_youtube_v1';
+const YTMUSIC_STORAGE_KEY = 'qashqai_custom_ytmusic_v1';
+const GOOGLE_ACCOUNTS_STORAGE_KEY = 'qashqai_ytmusic_accounts_v1';
+
+interface GoogleAccount {
+  id: string;
+  name: string;
+  email: string;
+  authIndex: number;
+}
 
 function parseSpotifyUrl(input: string): { embedType: 'playlist' | 'album' | 'track'; spotifyId: string } | null {
   const match = input.match(/spotify\.com\/(?:intl-[a-z]+\/)?(playlist|album|track)\/([a-zA-Z0-9]+)/i);
@@ -54,7 +67,7 @@ function parseYouTubeUrl(input: string): { videoId?: string; playlistId?: string
 }
 
 interface StreamingAppsPanelProps {
-  mode: 'spotify' | 'youtube';
+  mode: 'spotify' | 'youtube' | 'ytmusic';
   isCompact?: boolean;
   onStopRadio?: () => void;
 }
@@ -92,6 +105,148 @@ export const StreamingAppsPanel: React.FC<StreamingAppsPanelProps> = ({
   const [youtubeName, setTvName] = useState('');
   const [youtubeErr, setTvErr] = useState<string | null>(null);
   const [ytFullscreen, setYtFullscreen] = useState(false);
+
+  // YouTube Music + Multi-Account Google state
+  const [googleAccounts, setGoogleAccounts] = useState<GoogleAccount[]>(() => {
+    try {
+      const raw = localStorage.getItem(GOOGLE_ACCOUNTS_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as GoogleAccount[];
+        if (parsed.length > 0) return parsed;
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return [
+      { id: 'ga-default', name: 'Primary Account', email: 'Google Account #1', authIndex: 0 },
+    ];
+  });
+  const [activeAccountId, setActiveAccountId] = useState<string>(
+    () => googleAccounts[0]?.id ?? 'ga-default'
+  );
+  const [googleSignInOpen, setGoogleSignInOpen] = useState(false);
+  const [newAccName, setNewAccName] = useState('');
+  const [newAccEmail, setNewAccEmail] = useState('');
+  const [newAccErr, setNewAccErr] = useState<string | null>(null);
+
+  const [customYtMusic, setCustomYtMusic] = useState<YouTubePreset[]>(() => {
+    try {
+      const raw = localStorage.getItem(YTMUSIC_STORAGE_KEY);
+      return raw ? (JSON.parse(raw) as YouTubePreset[]) : [];
+    } catch {
+      return [];
+    }
+  });
+  const [activeYtMusic, setActiveYtMusic] = useState<YouTubePreset>(DEFAULT_YTMUSIC_PRESETS[0]);
+  const [ytmUrl, setYtmUrl] = useState('');
+  const [ytmName, setYtmName] = useState('');
+  const [ytmErr, setYtmErr] = useState<string | null>(null);
+
+  const allYtMusic = [...customYtMusic, ...DEFAULT_YTMUSIC_PRESETS];
+  const activeGoogleAccount =
+    googleAccounts.find((a) => a.id === activeAccountId) ?? googleAccounts[0];
+
+  const openGoogleSignInPopup = () => {
+    setNewAccErr(null);
+    setGoogleSignInOpen(true);
+    try {
+      const w = 520;
+      const h = 680;
+      const left = Math.max(0, Math.round((window.screen.width - w) / 2));
+      const top = Math.max(0, Math.round((window.screen.height - h) / 2));
+      window.open(
+        'https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fmusic.youtube.com%2F',
+        'GoogleSignInPopup',
+        `width=${w},height=${h},left=${left},top=${top},menubar=no,toolbar=no,status=no`
+      );
+    } catch {
+      // Ignore popup blockers; in-app modal still lets user add account
+    }
+  };
+
+  const handleSaveGoogleAccount = (e: React.FormEvent) => {
+    e.preventDefault();
+    const email = newAccEmail.trim();
+    const name = newAccName.trim() || email.split('@')[0] || `Account #${googleAccounts.length + 1}`;
+    if (!email || !email.includes('@')) {
+      setNewAccErr('Enter a valid Google email address.');
+      return;
+    }
+    const nextAccount: GoogleAccount = {
+      id: `ga-${Date.now()}`,
+      name,
+      email,
+      authIndex: googleAccounts.length,
+    };
+    const updated = [...googleAccounts, nextAccount];
+    setGoogleAccounts(updated);
+    setActiveAccountId(nextAccount.id);
+    try {
+      localStorage.setItem(GOOGLE_ACCOUNTS_STORAGE_KEY, JSON.stringify(updated));
+    } catch {
+      // Ignore storage errors
+    }
+    setNewAccName('');
+    setNewAccEmail('');
+    setNewAccErr(null);
+    setGoogleSignInOpen(false);
+  };
+
+  const handleRemoveGoogleAccount = (id: string) => {
+    if (googleAccounts.length <= 1) return;
+    const updated = googleAccounts
+      .filter((a) => a.id !== id)
+      .map((a, idx) => ({ ...a, authIndex: idx }));
+    setGoogleAccounts(updated);
+    if (activeAccountId === id && updated[0]) {
+      setActiveAccountId(updated[0].id);
+    }
+    try {
+      localStorage.setItem(GOOGLE_ACCOUNTS_STORAGE_KEY, JSON.stringify(updated));
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const handleAddYtMusic = (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = parseYouTubeUrl(ytmUrl);
+    if (!parsed) {
+      setYtmErr('Paste a valid music.youtube.com track or playlist URL.');
+      return;
+    }
+    setYtmErr(null);
+    const nextItem: YouTubePreset = {
+      id: `ytm-custom-${Date.now()}`,
+      name: ytmName.trim() || (parsed.playlistId && !parsed.videoId ? 'YT Music Playlist' : 'YT Music Track'),
+      subtitle: `${activeGoogleAccount?.name ?? 'YouTube Music'} • Saved`,
+      videoId: parsed.videoId,
+      playlistId: parsed.playlistId,
+      custom: true,
+    };
+    const updated = [nextItem, ...customYtMusic];
+    setCustomYtMusic(updated);
+    setActiveYtMusic(nextItem);
+    onStopRadio?.();
+    setYtmUrl('');
+    setYtmName('');
+    try {
+      localStorage.setItem(YTMUSIC_STORAGE_KEY, JSON.stringify(updated));
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const handleDeleteYtMusic = (id: string) => {
+    const updated = customYtMusic.filter((item) => item.id !== id);
+    setCustomYtMusic(updated);
+    if (activeYtMusic.id === id) setActiveYtMusic(DEFAULT_YTMUSIC_PRESETS[0]);
+    try {
+      localStorage.setItem(YTMUSIC_STORAGE_KEY, JSON.stringify(updated));
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const allSpotify = [...customSpotify, ...DEFAULT_SPOTIFY_PRESETS];
   const allYouTube = [...customYouTube, ...DEFAULT_YOUTUBE_PRESETS];
@@ -278,6 +433,233 @@ export const StreamingAppsPanel: React.FC<StreamingAppsPanelProps> = ({
           </button>
         </form>
         {spotifyErr && <p className="text-[11px] text-red-400">{spotifyErr}</p>}
+      </div>
+    );
+  }
+
+  if (mode === 'ytmusic') {
+    const ytmEmbedSrc = activeYtMusic.videoId
+      ? `https://www.youtube.com/embed/${activeYtMusic.videoId}?rel=0${
+          activeYtMusic.playlistId ? `&list=${encodeURIComponent(activeYtMusic.playlistId)}` : ''
+        }`
+      : `https://www.youtube.com/embed/videoseries?list=${encodeURIComponent(
+          activeYtMusic.playlistId ?? ''
+        )}`;
+    const ytmAuthUrl = `https://music.youtube.com/?authuser=${activeGoogleAccount?.authIndex ?? 0}`;
+
+    return (
+      <div className="flex flex-col gap-2.5">
+        {/* Header + Google Sign-In Pop-up + Open YT Music */}
+        <div className="flex items-center justify-between gap-2 flex-wrap">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-rose-600/20 text-rose-400">
+              <Disc3 className="h-4 w-4" />
+            </span>
+            <div className="min-w-0">
+              <div className="truncate text-xs font-semibold text-white">{activeYtMusic.name}</div>
+              <div className="truncate text-[10px] text-zinc-400">
+                {activeGoogleAccount?.email ?? 'music.youtube.com'}
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={openGoogleSignInPopup}
+              className="inline-flex items-center gap-1 rounded-xl border border-white/15 bg-white/[0.08] px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-white/15 transition cursor-pointer"
+            >
+              <UserPlus className="h-3 w-3" />
+              <span>Google Sign-In</span>
+            </button>
+            <a
+              href={ytmAuthUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => onStopRadio?.()}
+              className="inline-flex items-center gap-1 rounded-xl bg-rose-600 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-rose-500 transition"
+            >
+              <span>Open YT Music</span>
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          </div>
+        </div>
+
+        {/* Multi-Account Switcher */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          {googleAccounts.map((acc) => {
+            const isCurrent = acc.id === activeGoogleAccount?.id;
+            return (
+              <div key={acc.id} className="inline-flex shrink-0 items-center">
+                <button
+                  type="button"
+                  onClick={() => setActiveAccountId(acc.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                    isCurrent
+                      ? 'border-white/40 bg-white text-black'
+                      : 'border-white/10 bg-white/[0.05] text-zinc-300 hover:bg-white/10 hover:text-white'
+                  } ${googleAccounts.length > 1 ? 'rounded-r-none border-r-0' : ''}`}
+                  title={acc.email}
+                >
+                  <span
+                    className={`flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold ${
+                      isCurrent ? 'bg-black text-white' : 'bg-rose-500/30 text-rose-200'
+                    }`}
+                  >
+                    {acc.name.slice(0, 1).toUpperCase()}
+                  </span>
+                  <span>{acc.name}</span>
+                </button>
+                {googleAccounts.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveGoogleAccount(acc.id)}
+                    className="rounded-r-full border border-white/10 bg-white/[0.04] px-1.5 py-1 text-zinc-400 hover:bg-red-500/20 hover:text-red-300 cursor-pointer"
+                    aria-label={`Remove ${acc.name}`}
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Saved & Default YouTube Music Presets */}
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          {allYtMusic.map((item) => {
+            const selected = activeYtMusic.id === item.id;
+            return (
+              <div key={item.id} className="inline-flex shrink-0 items-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveYtMusic(item);
+                    onStopRadio?.();
+                  }}
+                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                    selected
+                      ? 'border-rose-500/60 bg-rose-500/20 text-rose-200'
+                      : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white'
+                  } ${item.custom ? 'rounded-r-none border-r-0' : ''}`}
+                >
+                  {item.name}
+                </button>
+                {item.custom && (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteYtMusic(item.id)}
+                    className="rounded-r-full border border-white/10 bg-white/[0.04] px-1.5 py-1 text-zinc-400 hover:bg-red-500/20 hover:text-red-300 cursor-pointer"
+                    aria-label={`Remove ${item.name}`}
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Embedded Player */}
+        <div
+          className={`w-full overflow-hidden rounded-2xl border border-white/10 bg-black ${
+            isCompact ? 'h-[160px]' : 'h-[210px]'
+          }`}
+        >
+          <iframe
+            key={ytmEmbedSrc}
+            title={`YouTube Music — ${activeYtMusic.name}`}
+            src={ytmEmbedSrc}
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+            allowFullScreen
+            className="h-full w-full border-0"
+          />
+        </div>
+
+        {/* Paste music.youtube.com URL */}
+        <form onSubmit={handleAddYtMusic} className="flex flex-wrap items-center gap-1.5">
+          <input
+            type="text"
+            value={ytmName}
+            onChange={(e) => setYtmName(e.target.value)}
+            placeholder="Label (optional)"
+            className="w-28 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-1.5 text-[11px] text-white placeholder-zinc-500 outline-none focus:border-rose-400/50"
+          />
+          <input
+            type="text"
+            value={ytmUrl}
+            onChange={(e) => setYtmUrl(e.target.value)}
+            placeholder="Paste music.youtube.com track or playlist URL..."
+            className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-1.5 text-[11px] text-white placeholder-zinc-500 outline-none focus:border-rose-400/50"
+          />
+          <button
+            type="submit"
+            className="inline-flex items-center gap-1 rounded-xl bg-white/15 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-white/25 transition cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Add</span>
+          </button>
+        </form>
+        {ytmErr && <p className="text-[11px] text-red-400">{ytmErr}</p>}
+
+        {/* Google Sign-In Pop-up Modal */}
+        {googleSignInOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-md">
+            <div className="w-full max-w-sm rounded-3xl border border-white/15 bg-zinc-950 p-5 shadow-2xl">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-white text-black font-black text-sm">
+                    G
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-bold text-white">Sign in with Google</h3>
+                    <p className="text-[11px] text-zinc-400">Add a YouTube Music account</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setGoogleSignInOpen(false)}
+                  className="flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-zinc-300 hover:bg-white/20 cursor-pointer"
+                  aria-label="Close Google Sign-In"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </div>
+              <form onSubmit={handleSaveGoogleAccount} className="mt-4 flex flex-col gap-2.5">
+                <input
+                  type="text"
+                  value={newAccName}
+                  onChange={(e) => setNewAccName(e.target.value)}
+                  placeholder="Account name (e.g. Personal, Work)"
+                  className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-white/40"
+                />
+                <input
+                  type="email"
+                  value={newAccEmail}
+                  onChange={(e) => setNewAccEmail(e.target.value)}
+                  placeholder="Google email (you@gmail.com)"
+                  className="w-full rounded-xl border border-white/15 bg-white/[0.06] px-3 py-2 text-xs text-white placeholder-zinc-500 outline-none focus:border-white/40"
+                />
+                {newAccErr && <p className="text-[11px] text-red-400">{newAccErr}</p>}
+                <div className="mt-1 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setGoogleSignInOpen(false)}
+                    className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-semibold text-zinc-300 hover:bg-white/10 cursor-pointer"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3.5 py-2 text-xs font-bold text-black hover:bg-zinc-200 transition cursor-pointer"
+                  >
+                    <LogIn className="h-3.5 w-3.5" />
+                    <span>Save Account</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
       </div>
     );
   }

@@ -11,3 +11,17 @@ body,
   background-color: #020617;
   color: #f8fafc;
 }
+
+@keyframes apple-eq-bar {
+  0%, 100% {
+    transform: scaleY(0.28);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+
+.apple-eq-bar {
+  transform-origin: bottom;
+  animation: apple-eq-bar 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}

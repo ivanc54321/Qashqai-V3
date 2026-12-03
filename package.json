@@ -1,7 +1,7 @@
 {
   "name": "car-dashboard",
   "private": true,
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "Nissan Qashqai J10 Digital Car Dashboard",
   "author": "ivanc54321",
   "main": "electron/main.cjs",
@@ -18,6 +18,7 @@
     "@capacitor/core": "^8.6.2",
     "@tailwindcss/vite": "^4.3.5",
     "@types/three": "^0.187.0",
+    "hls.js": "^1.7.4",
     "lucide-react": "^1.78.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

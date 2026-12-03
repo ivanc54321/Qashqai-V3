@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import Hls from 'hls.js';
 import {
   Car,
   Navigation,
@@ -41,6 +42,7 @@ import {
   Music2,
   Tv,
   Info,
+  Disc3,
 } from 'lucide-react';
 import type { CarHotspotState, LayoutMode } from './CarScene';
 import type { ParkedPin } from '../App';
@@ -53,6 +55,7 @@ import {
   DESTINATIONS,
   DEFAULT_MAINTENANCE_ITEMS,
   QASHQAI_GLOVEBOX_SPECS,
+  QASHQAI_DASHBOARD_HOTSPOTS,
   type RadioStation,
   type StationCategory,
   type MaintenanceItem,
@@ -60,8 +63,8 @@ import {
 import type { SpeedCamera } from '../utils/speedCameras';
 import { loadMediaRecords, saveMediaRecords, deleteMediaRecord } from '../utils/mediaStore';
 
-export type TabKey = 'overview' | 'navigation' | 'media' | 'interior' | 'camera' | 'about';
-export type MediaMode = 'radio' | 'spotify' | 'youtube' | 'music' | 'videos';
+export type TabKey = 'overview' | 'carInfo' | 'navigation' | 'media' | 'interior' | 'camera' | 'about';
+export type MediaMode = 'radio' | 'ytmusic' | 'spotify' | 'youtube' | 'music' | 'videos';
 
 interface MenuStripProps {
   activeTab: TabKey;
@@ -89,9 +92,11 @@ interface MenuStripProps {
   layoutMode?: LayoutMode;
   gear: 'P' | 'R' | 'N' | 'D';
   speedMph: number;
-  driveMode: 'Eco' | 'Comfort' | 'Sport';
-  onDriveModeChange: (mode: 'Eco' | 'Comfort' | 'Sport') => void;
   cabinCamActive: boolean;
+  interiorBgUrl?: string;
+  onSelectInteriorBg?: (url: string) => void;
+  activeDashHotspotId?: string;
+  onSelectDashHotspot?: (id: string) => void;
   onCabinCamActiveChange: (active: boolean) => void;
   onCabinGesture: (gesture: DetectedGesture) => void;
   onAutoNightDim: (dim: boolean) => void;
@@ -142,9 +147,11 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
   layoutMode = 'horizontal-tablet',
   gear,
   speedMph,
-  driveMode,
-  onDriveModeChange,
   cabinCamActive,
+  interiorBgUrl,
+  onSelectInteriorBg,
+  activeDashHotspotId,
+  onSelectDashHotspot,
   onCabinCamActiveChange,
   onCabinGesture,
   onAutoNightDim,
@@ -161,10 +168,15 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
   const [mapLabel, setMapLabel] = useState(DESTINATIONS[0].name);
   const [mapStyle, setMapStyle] = useState<'dark' | 'satellite'>('dark');
   const [mapFullscreen, setMapFullscreen] = useState(false);
+  const [carInfoPage, setCarInfoPage] = useState<0 | 1 | 2>(0);
+  const [activeMapPanel, setActiveMapPanel] = useState<'search' | 'route' | 'layers' | 'hud' | null>(null);
+  const toggleMapPanel = (panel: 'search' | 'route' | 'layers' | 'hud') =>
+    setActiveMapPanel((cur) => (cur === panel ? null : panel));
 
   // Radio state
   const [activeStation, setActiveStation] = useState<RadioStation>(RADIO_STATIONS[0]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const hlsRef = useRef<Hls | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const musicInputRef = useRef<HTMLInputElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
@@ -175,6 +187,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
 
   const [activeAudioSource, setActiveAudioSource] = useState<ActiveAudioSource>('none');
   const [radioStatus, setRadioStatus] = useState<RadioStatus>('idle');
+  const [liveTrack, setLiveTrack] = useState<{ serviceId: string; text: string } | null>(null);
 
   // Local Music & Video state (persisted via IndexedDB)
   const [localTracks, setLocalTracks] = useState<LocalMediaItem[]>([]);
@@ -213,21 +226,72 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
     activeStationRef.current = activeStation;
   }, [activeStation]);
 
+  // Fetch live artist & track metadata for supported stations (e.g. BBC Radio)
+  useEffect(() => {
+    const serviceId = activeStation.bbcServiceId;
+    let cancelled = false;
+    if (!serviceId) return;
+
+    const fetchNowPlaying = async () => {
+      try {
+        const res = await fetch(
+          `/api/bbc-rms/v2/services/${serviceId}/segments/latest?limit=1`
+        );
+        if (!res.ok || cancelled) return;
+        const json = (await res.json()) as {
+          data?: Array<{
+            titles?: { primary?: string | null; secondary?: string | null };
+          }>;
+        };
+        const titles = json.data?.[0]?.titles;
+        if (!cancelled && titles?.primary) {
+          setLiveTrack({
+            serviceId,
+            text: titles.secondary ? `${titles.primary} — ${titles.secondary}` : titles.primary,
+          });
+        }
+      } catch {
+        // Keep existing subtitle fallback on network/CORS error
+      }
+    };
+
+    void fetchNowPlaying();
+    const id = setInterval(fetchNowPlaying, 30000);
+    return () => {
+      cancelled = true;
+      clearInterval(id);
+    };
+  }, [activeStation.bbcServiceId]);
+
+  const activeLiveTrack =
+    activeStation.bbcServiceId && liveTrack?.serviceId === activeStation.bbcServiceId
+      ? liveTrack.text
+      : null;
+
   useEffect(() => {
     activeSourceRef.current = activeAudioSource;
     const isRadioPlaying = activeAudioSource === 'radio' && radioStatus === 'playing';
     onRadioLiveChange(isRadioPlaying);
+    const stationTrack =
+      activeLiveTrack ||
+      `${activeStation.nowPlaying.artist} — ${activeStation.nowPlaying.track}`;
     if (activeAudioSource === 'radio') {
-      onMediaStateChange(activeStation.name, isRadioPlaying || radioStatus === 'loading');
+      onMediaStateChange(
+        `${activeStation.name} • ${stationTrack}`,
+        isRadioPlaying || radioStatus === 'loading'
+      );
     } else if (activeAudioSource === 'local-music' && localTracks[localTrackIndex]) {
       onMediaStateChange(localTracks[localTrackIndex].name, localPlaying);
     } else {
-      onMediaStateChange(activeStation.name, false);
+      onMediaStateChange(`${activeStation.name} • ${stationTrack}`, false);
     }
   }, [
     activeAudioSource,
     radioStatus,
     activeStation.name,
+    activeStation.nowPlaying.artist,
+    activeStation.nowPlaying.track,
+    activeLiveTrack,
     localPlaying,
     localTracks,
     localTrackIndex,
@@ -301,6 +365,10 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
   }, []);
 
   const stopAudio = useCallback(() => {
+    if (hlsRef.current) {
+      hlsRef.current.destroy();
+      hlsRef.current = null;
+    }
     const audio = audioRef.current;
     if (audio) {
       audio.pause();
@@ -317,17 +385,48 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
       const tryStream = (idx: number) => {
         const audio = audioRef.current;
         if (!audio) return;
+        if (hlsRef.current) {
+          hlsRef.current.destroy();
+          hlsRef.current = null;
+        }
         streamIdxRef.current = idx;
-        audio.src = station.streams[idx];
+        const url = station.streams[idx];
+        audio.muted = false;
         audio.volume = volume / 100;
-        audio.play().catch(() => {
+
+        const fallbackOrError = () => {
           if (activeSourceRef.current !== 'radio') return;
           if (idx + 1 < station.streams.length) {
             tryStream(idx + 1);
           } else {
             setRadioStatus('error');
           }
-        });
+        };
+
+        if (
+          url.includes('.m3u8') &&
+          !audio.canPlayType('application/vnd.apple.mpegurl') &&
+          Hls.isSupported()
+        ) {
+          const hls = new Hls({ enableWorker: true });
+          hlsRef.current = hls;
+          hls.loadSource(url);
+          hls.attachMedia(audio);
+          hls.on(Hls.Events.MANIFEST_PARSED, () => {
+            audio.play().catch(fallbackOrError);
+          });
+          hls.on(Hls.Events.ERROR, (_evt, data) => {
+            if (data.fatal) {
+              hls.destroy();
+              if (hlsRef.current === hls) hlsRef.current = null;
+              fallbackOrError();
+            }
+          });
+          return;
+        }
+
+        audio.src = url;
+        audio.play().catch(fallbackOrError);
       };
       tryStream(initialIdx);
     },
@@ -639,6 +738,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
           {(
             [
               { key: 'overview', label: 'Overview', Icon: Car },
+              { key: 'carInfo', label: 'Car Information', Icon: Info },
               { key: 'navigation', label: 'Navigation', Icon: Navigation },
               { key: 'media', label: 'Media', Icon: Radio },
               { key: 'interior', label: 'Interior', Icon: Gauge },
@@ -718,8 +818,10 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
       <div className={isCollapsed ? 'hidden' : `flex h-full w-full flex-col ${isCompact ? 'gap-1.5' : 'gap-2.5'}`}>
         {/* Sleek Top Status Bar + Tab Switcher */}
         <div
-          className={`flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-black/65 backdrop-blur-xl shadow-xl ${
-            isCompact ? 'px-2.5 py-1.5' : 'px-3.5 py-2'
+          className={`flex ${
+            activeTab === 'carInfo' ? 'flex-nowrap overflow-x-auto' : 'flex-wrap'
+          } items-center justify-between gap-2 rounded-2xl border border-white/10 bg-black/65 backdrop-blur-xl shadow-xl ${
+            isCompact || activeTab === 'carInfo' ? 'px-3 py-1.5' : 'px-3.5 py-2'
           }`}
         >
           <div className="flex items-center gap-2 min-w-0">
@@ -739,6 +841,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
             {(
               [
                 { key: 'overview', label: isCompact ? 'Car' : 'Overview' },
+                { key: 'carInfo', label: isCompact ? 'Info' : 'Car Info' },
                 { key: 'navigation', label: isCompact ? 'Nav' : 'Navigation' },
                 { key: 'media', label: 'Media' },
                 { key: 'interior', label: 'Interior' },
@@ -750,7 +853,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                 <button
                   key={tab.key}
                   onClick={() => onSelectTab(tab.key)}
-                  className={`relative rounded-lg ${isCompact ? 'px-2 py-1' : 'px-2.5 py-1'} text-[11px] font-semibold transition cursor-pointer ${
+                  className={`relative whitespace-nowrap rounded-lg ${isCompact ? 'px-2 py-1' : 'px-2.5 py-1'} text-[11px] font-semibold transition cursor-pointer ${
                     active
                       ? 'bg-white text-black shadow-sm'
                       : 'text-zinc-400 hover:bg-white/10 hover:text-white'
@@ -766,7 +869,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
           </div>
 
           <div className="ml-auto flex items-center gap-1.5 text-xs text-zinc-300 shrink-0">
-            <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label="Speed and drive mode">
+            <div className="flex shrink-0 items-center gap-1.5" role="group" aria-label="Speed">
               <div className="flex items-baseline gap-1 whitespace-nowrap">
                 <span
                   className={`${isCompact ? 'text-xs' : 'text-sm'} font-semibold tabular-nums ${
@@ -778,25 +881,6 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                 <span className="text-[9px] font-medium uppercase tracking-widest text-zinc-400">
                   mph
                 </span>
-              </div>
-              <div className="flex items-center gap-0.5 rounded-full border border-white/10 bg-black/50 p-0.5 backdrop-blur-md">
-                {(['Eco', 'Comfort', 'Sport'] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    type="button"
-                    onClick={() => onDriveModeChange(mode)}
-                    aria-pressed={driveMode === mode}
-                    className={`rounded-full ${isCompact ? 'px-1.5' : 'px-2.5'} py-0.5 ${
-                      isCompact ? 'text-[10px]' : 'text-[11px]'
-                    } font-medium transition cursor-pointer ${
-                      driveMode === mode
-                        ? 'bg-white/15 text-white'
-                        : 'text-zinc-500 hover:text-zinc-300'
-                    }`}
-                  >
-                    {mode}
-                  </button>
-                ))}
               </div>
             </div>
             <Bluetooth className="hidden md:block h-3.5 w-3.5 text-sky-400" />
@@ -1043,171 +1127,226 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
 
             <div className="pointer-events-none absolute inset-0 rounded-3xl ring-1 ring-inset ring-white/10 shadow-[inset_0_0_28px_rgba(0,0,0,0.6)]" />
 
-            {/* Floating Top-Left: Blue Turn-by-Turn Card + UK Speed Limit + Camera Badge */}
-            <div
-              className={`absolute left-3 top-3 flex flex-col gap-2 ${
-                layoutMode === 'vertical-mobile' ? 'w-[148px] max-w-[148px]' : 'max-w-[240px]'
-              }`}
-            >
-              <div
-                className={`flex items-center gap-2 rounded-xl bg-blue-600/95 text-white shadow-xl backdrop-blur-md ${
-                  layoutMode === 'vertical-mobile' ? 'px-2.5 py-1.5' : 'px-3 py-2'
-                }`}
+            {/* Floating Top-Left: Compact Speed + Turn Pill (tap to expand details) */}
+            <div className="absolute left-3 top-3 flex flex-col items-start gap-2">
+              <button
+                type="button"
+                onClick={() => toggleMapPanel('hud')}
+                aria-label="Toggle route and speed camera details"
+                title="Tap for route & speed camera details"
+                className="flex h-10 items-center gap-2 rounded-full border border-white/15 bg-black/80 pl-1 pr-3 text-white backdrop-blur-md shadow-xl hover:bg-black/90 transition cursor-pointer"
               >
-                <ArrowUp className="h-4 w-4 shrink-0" />
-                <div className="min-w-0">
-                  <div className="text-xs sm:text-sm font-bold leading-tight">
-                    {DESTINATIONS[activeDest]?.distance ?? '2.1 mi'}
-                  </div>
-                  <div className="truncate text-[10px] sm:text-[11px] text-blue-100">
-                    Toward {mapLabel}
-                  </div>
-                </div>
-              </div>
-              <div
-                className={`flex min-w-0 gap-2 ${
-                  layoutMode === 'vertical-mobile' ? 'flex-col items-start' : 'items-center'
-                }`}
-              >
-                <div
-                  className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-[3.5px] border-red-500 bg-white text-xs font-black text-zinc-950 shadow-lg ${
-                    isOverSpeed ? 'animate-pulse ring-4 ring-red-500/50' : ''
+                <span
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-[3px] border-red-500 bg-white text-[11px] font-black text-zinc-950 ${
+                    isOverSpeed ? 'animate-pulse ring-2 ring-red-500/60' : ''
                   }`}
                 >
                   {speedLimit}
-                </div>
+                </span>
+                <span className="inline-flex items-center gap-1 text-xs font-bold text-white">
+                  <ArrowUp className="h-3.5 w-3.5 text-blue-400" />
+                  {DESTINATIONS[activeDest]?.distance ?? '2.1 mi'}
+                </span>
                 {nearestCamera && (
-                  <div
-                    className={`flex min-w-0 items-center gap-1.5 rounded-full border border-amber-400/40 bg-black/80 px-2.5 py-1 text-[10px] font-semibold text-amber-200 backdrop-blur-md shadow-lg ${
-                      layoutMode === 'vertical-mobile' ? 'w-full' : 'flex-1'
-                    }`}
-                  >
-                    <Camera className="h-3 w-3 shrink-0 text-amber-400" />
-                    <span className="min-w-0 truncate" title={nearestCamera.camera.name}>
-                      {nearestCamera.camera.name}
-                    </span>
-                    <span className="shrink-0">
-                      {nearestCamera.meters < 1000
-                        ? `${Math.round(nearestCamera.meters)}m`
-                        : `${(nearestCamera.meters / 1609.34).toFixed(1)}mi`}
-                    </span>
-                  </div>
+                  <span className="inline-flex items-center gap-1 border-l border-white/15 pl-2 text-[10px] font-semibold text-amber-300">
+                    <Camera className="h-3 w-3 text-amber-400" />
+                    {nearestCamera.meters < 1000
+                      ? `${Math.round(nearestCamera.meters)}m`
+                      : `${(nearestCamera.meters / 1609.34).toFixed(1)}mi`}
+                  </span>
                 )}
-              </div>
+              </button>
+
+              {activeMapPanel === 'hud' && (
+                <div className="flex w-56 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-2xl border border-white/15 bg-black/85 p-3 backdrop-blur-xl shadow-2xl">
+                  <div className="flex items-center gap-2 rounded-xl bg-blue-600/95 px-2.5 py-2 text-white">
+                    <ArrowUp className="h-4 w-4 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold leading-tight">
+                        {DESTINATIONS[activeDest]?.distance ?? '2.1 mi'}
+                      </div>
+                      <div className="truncate text-[10px] text-blue-100">
+                        Toward {mapLabel}
+                      </div>
+                    </div>
+                  </div>
+                  {nearestCamera && (
+                    <div className="flex items-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-200">
+                      <Camera className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                      <span className="min-w-0 flex-1 truncate" title={nearestCamera.camera.name}>
+                        {nearestCamera.camera.name}
+                      </span>
+                      <span className="shrink-0 font-semibold">
+                        {nearestCamera.meters < 1000
+                          ? `${Math.round(nearestCamera.meters)}m`
+                          : `${(nearestCamera.meters / 1609.34).toFixed(1)}mi`}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
-            {/* Floating Top-Right: Search + Map Controls */}
-            <div className="absolute right-3 top-3 flex flex-col items-end gap-1.5">
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const trimmed = searchQuery.trim();
-                  if (!trimmed) return;
-                  setMapQuery(trimmed);
-                  setMapLabel(trimmed);
-                }}
-                className="flex items-center gap-1 rounded-xl border border-white/15 bg-black/80 p-1 backdrop-blur-md shadow-xl"
-              >
-                <Search className="ml-1.5 h-3.5 w-3.5 text-zinc-400 shrink-0" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Search postcode..."
-                  className={`${
-                    layoutMode === 'vertical-mobile' ? 'w-24' : 'w-36 sm:w-44'
-                  } bg-transparent px-1 py-1 text-xs text-white placeholder-zinc-500 outline-none`}
-                />
-                <button
-                  type="submit"
-                  className="rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/25 transition cursor-pointer"
-                >
-                  Go
-                </button>
-              </form>
-
-              <div className="flex items-center gap-1.5">
-                {gpsCoords && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMapQuery(gpsCoords);
-                      setMapLabel('My GPS Location');
-                    }}
-                    className="rounded-lg border border-sky-400/40 bg-black/80 px-2.5 py-1 text-[10px] font-semibold text-sky-300 backdrop-blur-md hover:bg-black transition cursor-pointer"
-                  >
-                    My GPS
-                  </button>
-                )}
+            {/* Floating Top-Right: Compact Expandable Icon Controls (one panel open at a time) */}
+            <div className="absolute right-3 top-3 flex flex-col items-end gap-2">
+              <div className="flex items-center gap-1.5 rounded-2xl border border-white/15 bg-black/80 p-1 backdrop-blur-md shadow-xl">
                 <button
                   type="button"
-                  onClick={() => setMapStyle((s) => (s === 'dark' ? 'satellite' : 'dark'))}
-                  className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-black/80 px-2.5 py-1 text-[10px] font-semibold text-zinc-100 backdrop-blur-md hover:bg-black transition cursor-pointer"
-                  title="Switch Dark / Satellite map"
+                  onClick={() => toggleMapPanel('search')}
+                  aria-label="Search postcode or place"
+                  title="Search"
+                  className={`flex h-8 w-8 items-center justify-center rounded-xl transition cursor-pointer ${
+                    activeMapPanel === 'search'
+                      ? 'bg-white text-black'
+                      : 'text-zinc-200 hover:bg-white/15 hover:text-white'
+                  }`}
                 >
-                  <Layers className="h-3 w-3" />
-                  <span>{mapStyle === 'dark' ? 'Dark' : 'Sat'}</span>
+                  <Search className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleMapPanel('route')}
+                  aria-label="Destinations and route"
+                  title="Destinations & Route"
+                  className={`flex h-8 w-8 items-center justify-center rounded-xl transition cursor-pointer ${
+                    activeMapPanel === 'route'
+                      ? 'bg-white text-black'
+                      : 'text-zinc-200 hover:bg-white/15 hover:text-white'
+                  }`}
+                >
+                  <MapPin className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleMapPanel('layers')}
+                  aria-label="Map style and GPS"
+                  title="Map Style & GPS"
+                  className={`flex h-8 w-8 items-center justify-center rounded-xl transition cursor-pointer ${
+                    activeMapPanel === 'layers'
+                      ? 'bg-white text-black'
+                      : 'text-zinc-200 hover:bg-white/15 hover:text-white'
+                  }`}
+                >
+                  <Layers className="h-4 w-4" />
                 </button>
                 <button
                   type="button"
                   onClick={() => setMapFullscreen(true)}
-                  className="flex h-6 w-6 items-center justify-center rounded-lg border border-white/15 bg-black/80 text-white backdrop-blur-md hover:bg-black transition cursor-pointer"
+                  className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-200 hover:bg-white/15 hover:text-white transition cursor-pointer"
                   aria-label="Expand map fullscreen"
                   title="Fullscreen Map"
                 >
-                  <Maximize2 className="h-3 w-3" />
+                  <Maximize2 className="h-4 w-4" />
                 </button>
               </div>
-            </div>
 
-            {/* Floating Bottom Route/ETA Card + Quick Kent Presets */}
-            <div className="absolute inset-x-3 bottom-3 flex flex-wrap items-end justify-between gap-2">
-              <div className="flex flex-col gap-1.5 rounded-2xl border border-white/15 bg-black/85 p-3 backdrop-blur-xl shadow-2xl min-w-[210px]">
-                <div className="flex items-center justify-between gap-3">
-                  <span className="truncate text-xs font-bold text-white">{mapLabel}</span>
-                  <span className="text-xs font-semibold text-zinc-300">
-                    {DESTINATIONS[activeDest]?.eta ?? 'Live'}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between gap-3 text-[11px] text-zinc-400">
-                  <span>{DESTINATIONS[activeDest]?.distance ?? 'Route'}</span>
-                  <a
-                    href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapQuery)}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-0.5 text-[10px] font-bold text-black hover:bg-zinc-200 transition"
+              {activeMapPanel === 'search' && (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const trimmed = searchQuery.trim();
+                    if (!trimmed) return;
+                    setMapQuery(trimmed);
+                    setMapLabel(trimmed);
+                    setActiveMapPanel(null);
+                  }}
+                  className="flex items-center gap-1 rounded-xl border border-white/15 bg-black/85 p-1.5 backdrop-blur-xl shadow-2xl"
+                >
+                  <Search className="ml-1.5 h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                  <input
+                    type="text"
+                    autoFocus
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Search postcode..."
+                    className={`${
+                      layoutMode === 'vertical-mobile' ? 'w-28' : 'w-40 sm:w-48'
+                    } bg-transparent px-1 py-1 text-xs text-white placeholder-zinc-500 outline-none`}
+                  />
+                  <button
+                    type="submit"
+                    className="rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/25 transition cursor-pointer"
                   >
-                    <span>Start GPS</span>
-                    <ExternalLink className="h-2.5 w-2.5" />
-                  </a>
-                </div>
-              </div>
+                    Go
+                  </button>
+                </form>
+              )}
 
-              <div className="flex flex-wrap gap-1.5">
-                {filteredDests.map((dest) => {
-                  const idx = DESTINATIONS.indexOf(dest);
-                  const isSelected = mapQuery === dest.query;
-                  return (
+              {activeMapPanel === 'layers' && (
+                <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/85 p-1.5 backdrop-blur-xl shadow-2xl">
+                  {gpsCoords && (
                     <button
-                      key={dest.name}
                       type="button"
                       onClick={() => {
-                        setActiveDest(idx);
-                        setMapQuery(dest.query);
-                        setMapLabel(dest.name);
+                        setMapQuery(gpsCoords);
+                        setMapLabel('My GPS Location');
+                        setActiveMapPanel(null);
                       }}
-                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium backdrop-blur-md transition cursor-pointer ${
-                        isSelected
-                          ? 'border-white/40 bg-white text-black font-semibold'
-                          : 'border-white/15 bg-black/75 text-zinc-200 hover:bg-black'
-                      }`}
+                      className="rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25 transition cursor-pointer"
                     >
-                      <MapPin className="h-3 w-3" />
-                      <span>{dest.name}</span>
+                      My GPS
                     </button>
-                  );
-                })}
-              </div>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setMapStyle((s) => (s === 'dark' ? 'satellite' : 'dark'))}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-zinc-100 hover:bg-white/20 transition cursor-pointer"
+                    title="Switch Dark / Satellite map"
+                  >
+                    <Layers className="h-3.5 w-3.5" />
+                    <span>{mapStyle === 'dark' ? 'Dark' : 'Satellite'}</span>
+                  </button>
+                </div>
+              )}
+
+              {activeMapPanel === 'route' && (
+                <div className="flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-2xl border border-white/15 bg-black/85 p-3 backdrop-blur-xl shadow-2xl">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-white">{mapLabel}</div>
+                      <div className="text-[11px] text-zinc-400">
+                        {DESTINATIONS[activeDest]?.eta ?? 'Live'} ·{' '}
+                        {DESTINATIONS[activeDest]?.distance ?? 'Route'}
+                      </div>
+                    </div>
+                    <a
+                      href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapQuery)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-black hover:bg-zinc-200 transition"
+                    >
+                      <span>Start GPS</span>
+                      <ExternalLink className="h-2.5 w-2.5" />
+                    </a>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5 border-t border-white/10 pt-2">
+                    {filteredDests.map((dest) => {
+                      const idx = DESTINATIONS.indexOf(dest);
+                      const isSelected = mapQuery === dest.query;
+                      return (
+                        <button
+                          key={dest.name}
+                          type="button"
+                          onClick={() => {
+                            setActiveDest(idx);
+                            setMapQuery(dest.query);
+                            setMapLabel(dest.name);
+                            setActiveMapPanel(null);
+                          }}
+                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
+                            isSelected
+                              ? 'border-white/40 bg-white text-black font-semibold'
+                              : 'border-white/15 bg-white/5 text-zinc-200 hover:bg-white/15'
+                          }`}
+                        >
+                          <MapPin className="h-3 w-3" />
+                          <span>{dest.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -1343,10 +1482,11 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
         {/* Tab 3: Media Hub (UK Radio • Spotify • YouTube • Persistent Local Music • Videos) */}
         {activeTab === 'media' && (
           <div className="flex flex-col gap-3 rounded-3xl border border-white/10 bg-black/60 p-3.5 sm:p-4 backdrop-blur-xl shadow-2xl">
-            <div className="grid grid-cols-5 gap-1 rounded-xl border border-white/10 bg-white/[0.04] p-1">
+            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 rounded-xl border border-white/10 bg-white/[0.04] p-1">
               {(
                 [
                   { id: 'radio', label: 'Radio', Icon: Radio },
+                  { id: 'ytmusic', label: 'YT Music', Icon: Disc3 },
                   { id: 'spotify', label: 'Spotify', Icon: Music2 },
                   { id: 'youtube', label: 'YouTube', Icon: Tv },
                   { id: 'music', label: 'Music', Icon: Music },
@@ -1364,7 +1504,9 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                           ? 'bg-[#1DB954] text-black shadow-sm'
                           : id === 'youtube'
                             ? 'bg-red-600 text-white shadow-sm'
-                            : 'bg-white text-black shadow-sm'
+                            : id === 'ytmusic'
+                              ? 'bg-rose-600 text-white shadow-sm'
+                              : 'bg-white text-black shadow-sm'
                         : 'text-zinc-400 hover:bg-white/5 hover:text-white'
                     }`}
                   >
@@ -1402,13 +1544,43 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                         </span>
                       )}
                     </div>
-                    <div className="truncate text-[11px] text-zinc-400">
+                    <div className="truncate text-[11px] text-zinc-300">
                       {activeAudioSource === 'radio' && radioStatus === 'loading'
                         ? 'Connecting to live stream...'
                         : activeAudioSource === 'radio' && radioStatus === 'error'
                           ? 'Stream unavailable — tap to retry'
-                          : activeStation.subtitle}
+                          : activeLiveTrack ||
+                            `${activeStation.nowPlaying.artist} — ${activeStation.nowPlaying.track}`}
                     </div>
+                  </div>
+                  {/* Subtle Apple-like equalizer visualizer */}
+                  <div
+                    className="flex h-4 items-end gap-[2.5px] px-1"
+                    aria-hidden="true"
+                  >
+                    {[
+                      { delay: '0ms', height: '65%' },
+                      { delay: '180ms', height: '100%' },
+                      { delay: '340ms', height: '50%' },
+                      { delay: '120ms', height: '82%' },
+                    ].map((bar, idx) => {
+                      const isPlayingNow =
+                        activeAudioSource === 'radio' && radioStatus === 'playing';
+                      return (
+                        <span
+                          key={idx}
+                          className={`w-[2.5px] rounded-full transition-all duration-300 ${
+                            isPlayingNow
+                              ? 'apple-eq-bar bg-white/85'
+                              : 'bg-white/25'
+                          }`}
+                          style={{
+                            height: isPlayingNow ? bar.height : '28%',
+                            animationDelay: bar.delay,
+                          }}
+                        />
+                      );
+                    })}
                   </div>
                   <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-black shadow-md group-hover:scale-105 active:scale-95 transition">
                     {activeAudioSource === 'radio' && radioStatus === 'loading' ? (
@@ -1489,6 +1661,17 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
             {mediaMode === 'spotify' && (
               <StreamingAppsPanel
                 mode="spotify"
+                isCompact={isCompact}
+                onStopRadio={() => {
+                  if (activeSourceRef.current !== 'none') stopAudio();
+                }}
+              />
+            )}
+
+            {/* 1b. YouTube Music (Multi-Account + Google Sign-In) */}
+            {mediaMode === 'ytmusic' && (
+              <StreamingAppsPanel
+                mode="ytmusic"
                 isCompact={isCompact}
                 onStopRadio={() => {
                   if (activeSourceRef.current !== 'none') stopAudio();
@@ -1740,11 +1923,357 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
         )}
 
         {activeTab === 'interior' && (
-          <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/55 px-4 py-3 backdrop-blur-xl">
-            <Gauge className="h-5 w-5 shrink-0 text-zinc-200" />
-            <div className="min-w-0">
-              <h2 className="text-sm font-semibold text-white">Interior view</h2>
-              <p className="text-xs text-zinc-400">Driver’s seat • Drag to look around</p>
+          <div className="flex flex-col gap-2.5 rounded-2xl border border-white/10 bg-black/65 p-3.5 backdrop-blur-xl shadow-xl">
+            <div className="flex items-center gap-3">
+              <Gauge className="h-5 w-5 shrink-0 text-zinc-200" />
+              <div className="min-w-0 flex-1">
+                <h2 className="text-sm font-semibold text-white">Interior view</h2>
+                <p className="text-xs text-zinc-400">2012 Nissan Qashqai J10 • Cabin</p>
+              </div>
+              {interiorBgUrl &&
+                interiorBgUrl !==
+                  'https://parkers-images.bauersecure.com/wp-images/3183/main-interior/930x620/nmgb_431_09.jpg' && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onSelectInteriorBg?.(
+                        'https://parkers-images.bauersecure.com/wp-images/3183/main-interior/930x620/nmgb_431_09.jpg'
+                      )
+                    }
+                    className="shrink-0 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-white hover:bg-white/20 transition cursor-pointer"
+                  >
+                    Main Cabin
+                  </button>
+                )}
+              <a
+                href="https://www.parkers.co.uk/nissan/qashqai/station-wagon-2007/used-review/interior/"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[10px] font-semibold text-zinc-200 hover:bg-white/20 transition"
+              >
+                <span>Parkers</span>
+                <ExternalLink className="h-2.5 w-2.5" />
+              </a>
+            </div>
+            <p className="text-[11px] leading-relaxed text-zinc-300">
+              Logically laid-out cabin with soft-touch plastics, well-damped switchgear,
+              reach/height-adjustable multifunction steering wheel, and a lofty driving position
+              for clear forward visibility.
+            </p>
+            <div className="grid grid-cols-4 gap-1.5">
+              {[
+                {
+                  label: 'Dashboard & Wheel',
+                  url: 'https://parkers-images.bauersecure.com/wp-images/3183/interior-detail/1024x768/nmgb_433_09.jpg?mode=max&quality=90&scale=down',
+                },
+                {
+                  label: 'Center Console',
+                  url: 'https://parkers-images.bauersecure.com/wp-images/3183/interior-detail/1024x768/nmgb_147_10.jpg?mode=max&quality=90&scale=down',
+                },
+                {
+                  label: 'Instrument Cluster',
+                  url: 'https://parkers-images.bauersecure.com/wp-images/3183/interior-detail/1024x768/nmgb_157_10.jpg?mode=max&quality=90&scale=down',
+                },
+                {
+                  label: 'Gearbox & Controls',
+                  url: 'https://parkers-images.bauersecure.com/wp-images/3183/interior-detail/1024x768/nmgb_682.jpg?mode=max&quality=90&scale=down',
+                },
+                {
+                  label: 'Front Seats',
+                  url: 'https://parkers-images.bauersecure.com/wp-images/3183/interior-detail/1024x768/16_2ed8dd7a-3890-4ace-9.jpg?mode=max&quality=90&scale=down',
+                },
+                {
+                  label: 'Rear Cabin',
+                  url: 'https://parkers-images.bauersecure.com/wp-images/3183/interior-detail/1024x768/17_b85dd29e-206f-4b8f-9.jpg?mode=max&quality=90&scale=down',
+                },
+                {
+                  label: 'Interior Trim',
+                  url: 'https://parkers-images.bauersecure.com/wp-images/3183/interior-detail/1024x768/18_b03b2f3c-2466-4e4e-a.jpg?mode=max&quality=90&scale=down',
+                },
+                {
+                  label: 'Switchgear',
+                  url: 'https://parkers-images.bauersecure.com/wp-images/3183/interior-detail/1024x768/017275100_1217417063.jpg?mode=max&quality=90&scale=down',
+                },
+              ].map((img) => {
+                const active = interiorBgUrl === img.url;
+                return (
+                  <button
+                    key={img.url}
+                    type="button"
+                    onClick={() => onSelectInteriorBg?.(img.url)}
+                    className={`h-14 overflow-hidden rounded-xl border transition cursor-pointer ${
+                      active
+                        ? 'border-white ring-2 ring-white/40'
+                        : 'border-white/15 opacity-80 hover:opacity-100'
+                    }`}
+                    title={img.label}
+                  >
+                    <img
+                      src={img.url}
+                      alt={img.label}
+                      className="h-full w-full object-cover"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {['5-Seat Cabin', 'Panoramic Roof', 'Low Wind Noise'].map((tag) => (
+                <span
+                  key={tag}
+                  className="rounded-lg border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[10px] text-zinc-300"
+                >
+                  {tag}
+                </span>
+              ))}
+            </div>
+
+            {/* Interactive Dashboard & Interior Door Controls Guide */}
+            {(() => {
+              const selectedSpot =
+                QASHQAI_DASHBOARD_HOTSPOTS.find((s) => s.id === activeDashHotspotId) ??
+                QASHQAI_DASHBOARD_HOTSPOTS[0];
+              return (
+                <div className="mt-1 flex flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
+                      Dashboard & Door Controls Guide
+                    </span>
+                    <span className="text-[10px] text-zinc-500">Tap pin or zone</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {QASHQAI_DASHBOARD_HOTSPOTS.map((spot) => {
+                      const active = spot.id === selectedSpot.id;
+                      return (
+                        <button
+                          key={spot.id}
+                          type="button"
+                          onClick={() => onSelectDashHotspot?.(spot.id)}
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold transition cursor-pointer ${
+                            active
+                              ? 'border-white/50 bg-white text-black'
+                              : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/15 hover:text-white'
+                          }`}
+                        >
+                          {spot.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-black/50 p-2.5">
+                    <div className="text-xs font-bold text-white">{selectedSpot.label}</div>
+                    <div className="mt-0.5 text-[11px] text-zinc-400">{selectedSpot.summary}</div>
+                    <div className="mt-2 flex flex-col gap-1.5">
+                      {selectedSpot.buttons.map((btn) => (
+                        <div
+                          key={btn.name}
+                          className="flex items-start justify-between gap-2 border-t border-white/5 pt-1.5 text-[11px]"
+                        >
+                          <span className="shrink-0 font-semibold text-sky-300">{btn.name}</span>
+                          <span className="text-right text-zinc-300">{btn.action}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </div>
+        )}
+
+        {activeTab === 'carInfo' && (
+          <div className="pointer-events-auto fixed bottom-14 sm:bottom-15 inset-x-3 sm:inset-x-4 z-30 rounded-2xl sm:rounded-3xl border border-white/10 bg-black/80 p-3 sm:p-4 backdrop-blur-2xl shadow-2xl">
+            {carInfoPage === 0 && (
+              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12 md:items-center md:gap-4">
+                <div className="flex flex-col gap-2 md:col-span-4">
+                  <div className="flex items-end justify-between gap-2">
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-2xl sm:text-3xl font-light tracking-tight text-white">76</span>
+                      <span className="text-sm font-medium text-zinc-400">%</span>
+                      <span className="rounded-lg border border-white/10 bg-white/10 px-2 py-0.5 text-[11px] font-medium text-zinc-300 whitespace-nowrap">
+                        Diesel • 1.5 dCi
+                      </span>
+                    </div>
+                    <span className="text-xs font-medium text-zinc-400 whitespace-nowrap">420 mi range</span>
+                  </div>
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div className="h-full w-[76%] rounded-full bg-gradient-to-r from-blue-500 to-sky-400" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2 md:col-span-4">
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-2.5">
+                    <div className="text-[10px] text-zinc-400">Est. range</div>
+                    <div className="mt-1 text-base sm:text-lg font-semibold text-white">
+                      420 <span className="text-xs font-normal text-zinc-400">mi</span>
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-2.5">
+                    <div className="text-[10px] text-zinc-400">Economy</div>
+                    <div className="mt-1 text-base sm:text-lg font-semibold text-white">
+                      54.2 <span className="text-xs font-normal text-zinc-400">mpg</span>
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-2.5">
+                    <div className="text-[10px] text-zinc-400">Coolant</div>
+                    <div className="mt-1 text-base sm:text-lg font-semibold text-white">
+                      90 <span className="text-xs font-normal text-zinc-400">°C</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="relative overflow-hidden rounded-2xl border border-white/10 bg-gradient-to-r from-zinc-900/95 via-zinc-900/90 to-blue-950/50 p-3 md:col-span-4">
+                  <div className="relative z-10 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <div className="text-sm font-medium text-white leading-snug">
+                        Locate the nearest fuel stations
+                      </div>
+                      <div className="mt-0.5 truncate text-[11px] text-zinc-400">
+                        Shell Diesel Station • 1.2 mi away
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const fuelIdx = DESTINATIONS.findIndex((d) =>
+                          d.name.toLowerCase().includes('shell')
+                        );
+                        const targetDest = DESTINATIONS[fuelIdx >= 0 ? fuelIdx : 1];
+                        if (targetDest) {
+                          setActiveDest(fuelIdx >= 0 ? fuelIdx : 1);
+                          setMapQuery(targetDest.query);
+                          setMapLabel(targetDest.name);
+                        }
+                        onSelectTab('navigation');
+                      }}
+                      className="shrink-0 rounded-full bg-blue-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg hover:bg-blue-500 transition cursor-pointer"
+                    >
+                      Find fuel stations
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {carInfoPage === 1 && (
+              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12 md:items-center md:gap-4">
+                <div className="flex flex-col gap-2 md:col-span-4">
+                  <div className="flex items-end justify-between gap-2">
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-xl sm:text-2xl font-light tracking-tight text-white">Tyres & DPF</span>
+                      <span className="rounded-lg border border-emerald-400/25 bg-emerald-500/15 px-2 py-0.5 text-[11px] font-medium text-emerald-300">
+                        Optimal
+                      </span>
+                    </div>
+                    <span className="text-xs font-medium text-zinc-400 whitespace-nowrap">K9K Euro 5</span>
+                  </div>
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div className="h-full w-[94%] rounded-full bg-gradient-to-r from-emerald-500 to-teal-400" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2 md:col-span-4">
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-2.5">
+                    <div className="text-[10px] text-zinc-400">Front tyres</div>
+                    <div className="mt-1 text-base sm:text-lg font-semibold text-white">
+                      33 <span className="text-xs font-normal text-zinc-400">PSI</span>
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-2.5">
+                    <div className="text-[10px] text-zinc-400">Rear tyres</div>
+                    <div className="mt-1 text-base sm:text-lg font-semibold text-white">
+                      30 <span className="text-xs font-normal text-zinc-400">PSI</span>
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-2.5">
+                    <div className="text-[10px] text-zinc-400">DPF soot</div>
+                    <div className="mt-1 text-base sm:text-lg font-semibold text-white">
+                      18 <span className="text-xs font-normal text-zinc-400">%</span>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 md:col-span-4">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-white">DPF Regeneration Healthy</div>
+                    <div className="mt-0.5 truncate text-[11px] text-zinc-400">
+                      No fault codes • Passive regen ready
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab('overview')}
+                    className="shrink-0 rounded-full bg-white/15 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/25 transition cursor-pointer"
+                  >
+                    Open OBD-II
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {carInfoPage === 2 && (
+              <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12 md:items-center md:gap-4">
+                <div className="flex flex-col gap-2 md:col-span-4">
+                  <div className="flex items-end justify-between gap-2">
+                    <div className="flex items-baseline gap-2">
+                      <span className="text-xl sm:text-2xl font-light tracking-tight text-white">Service & MOT</span>
+                      <span className="rounded-lg border border-sky-400/25 bg-sky-500/15 px-2 py-0.5 text-[11px] font-medium text-sky-300">
+                        Valid
+                      </span>
+                    </div>
+                    <span className="text-xs font-medium text-zinc-400 whitespace-nowrap">
+                      {daysUntilMot > 0 ? `${daysUntilMot} days left` : 'Due'}
+                    </span>
+                  </div>
+                  <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div className="h-full w-[88%] rounded-full bg-gradient-to-r from-sky-500 to-indigo-400" />
+                  </div>
+                </div>
+                <div className="grid grid-cols-3 gap-2 md:col-span-4">
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-2.5">
+                    <div className="text-[10px] text-zinc-400">MOT expiry</div>
+                    <div className="mt-1 text-xs sm:text-sm font-semibold text-white">18 Oct 2026</div>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-2.5">
+                    <div className="text-[10px] text-zinc-400">Battery</div>
+                    <div className="mt-1 text-base sm:text-lg font-semibold text-white">
+                      12.6 <span className="text-xs font-normal text-zinc-400">V</span>
+                    </div>
+                  </div>
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-2.5">
+                    <div className="text-[10px] text-zinc-400">Odometer</div>
+                    <div className="mt-1 text-xs sm:text-sm font-semibold text-white">84,210 mi</div>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3 md:col-span-4">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-white">Service & Maintenance Log</div>
+                    <div className="mt-0.5 truncate text-[11px] text-zinc-400">
+                      WG62 HJC • 2012 Qashqai J10
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab('overview')}
+                    className="shrink-0 rounded-full bg-white/15 px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/25 transition cursor-pointer"
+                  >
+                    View Log
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Pagination Dots */}
+            <div className="mt-2.5 flex items-center justify-center gap-2">
+              {([0, 1, 2] as const).map((idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setCarInfoPage(idx)}
+                  aria-label={`Car Information page ${idx + 1}`}
+                  className={`h-2 rounded-full transition-all cursor-pointer ${
+                    carInfoPage === idx
+                      ? 'w-5 bg-white'
+                      : 'w-2 bg-white/25 hover:bg-white/50'
+                  }`}
+                />
+              ))}
             </div>
           </div>
         )}

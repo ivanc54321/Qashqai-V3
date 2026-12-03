@@ -5,9 +5,11 @@ export interface RadioStation {
   name: string;
   shortName: string;
   subtitle: string;
+  nowPlaying: { artist: string; track: string };
   category: StationCategory;
   gradient: string;
   streams: string[];
+  bbcServiceId?: string;
 }
 
 export const RADIO_STATIONS: RadioStation[] = [
@@ -17,8 +19,10 @@ export const RADIO_STATIONS: RadioStation[] = [
     name: 'BBC Radio 1Xtra',
     shortName: '1XTRA',
     subtitle: 'UK Hip-Hop, Grime & Afrobeats',
+    nowPlaying: { artist: 'Central Cee', track: 'BAND4BAND' },
     category: 'urban',
     gradient: 'from-zinc-800 via-neutral-900 to-black',
+    bbcServiceId: 'bbc_1xtra',
     streams: [
       'https://stream.live.vc.bbcmedia.co.uk/bbc_1xtra',
       'https://as-hls-ww-live.akamaized.net/pool_92079267/live/ww/bbc_1xtra/bbc_1xtra.isml/bbc_1xtra-audio%3d128000.norewind.m3u8',
@@ -29,6 +33,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     name: 'Capital XTRA',
     shortName: 'XTRA',
     subtitle: 'Hip-Hop & R&B • London',
+    nowPlaying: { artist: 'Stormzy', track: 'Vossi Bop' },
     category: 'urban',
     gradient: 'from-emerald-500 via-teal-600 to-zinc-900',
     streams: [
@@ -42,6 +47,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     name: 'Capital XTRA Reloaded',
     shortName: 'RELOAD',
     subtitle: 'Old Skool Hip-Hop & R&B',
+    nowPlaying: { artist: '50 Cent', track: 'In Da Club' },
     category: 'urban',
     gradient: 'from-amber-500 via-orange-600 to-zinc-900',
     streams: [
@@ -54,6 +60,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     name: 'KISSTORY',
     shortName: 'KISS\nTORY',
     subtitle: 'Old Skool & Anthems',
+    nowPlaying: { artist: 'Craig David', track: '7 Days' },
     category: 'urban',
     gradient: 'from-violet-500 via-purple-600 to-indigo-900',
     streams: [
@@ -67,6 +74,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     name: 'KISS Fresh',
     shortName: 'FRESH',
     subtitle: 'Non-Stop New Beats',
+    nowPlaying: { artist: 'Fred again..', track: 'Delilah' },
     category: 'urban',
     gradient: 'from-cyan-500 via-sky-600 to-blue-900',
     streams: [
@@ -79,6 +87,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     name: 'Rinse FM',
     shortName: 'RINSE',
     subtitle: '106.8 FM • London Underground',
+    nowPlaying: { artist: 'Skepta', track: 'Shutdown' },
     category: 'urban',
     gradient: 'from-slate-600 via-zinc-800 to-black',
     streams: ['https://admin.stream.rinse.fm/proxy/rinse_uk/stream'],
@@ -88,6 +97,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     name: 'Mi-Soul',
     shortName: 'MI-SOUL',
     subtitle: 'Soul, R&B & House • London',
+    nowPlaying: { artist: 'Jazmine Sullivan', track: 'Pick Up Your Feelings' },
     category: 'urban',
     gradient: 'from-orange-500 via-rose-600 to-purple-950',
     streams: ['https://listen-misoul.sharp-stream.com/462_mi_soul_128_mp3'],
@@ -97,6 +107,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     name: 'Reprezent 107.3',
     shortName: '107.3',
     subtitle: 'South London • UK Rap & Drill',
+    nowPlaying: { artist: 'Dave', track: 'Sprinter' },
     category: 'urban',
     gradient: 'from-yellow-500 via-amber-600 to-zinc-900',
     streams: ['https://radio.canstream.co.uk:8022/live.mp3'],
@@ -107,6 +118,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     name: 'Capital FM',
     shortName: 'CAPITAL',
     subtitle: 'UK No.1 Hit Music',
+    nowPlaying: { artist: 'Dua Lipa', track: 'Houdini' },
     category: 'mainstream',
     gradient: 'from-blue-500 via-indigo-600 to-blue-950',
     streams: [
@@ -119,6 +131,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     name: 'Heart Kent',
     shortName: 'HEART',
     subtitle: '102.8 / 96.1 FM • Kent',
+    nowPlaying: { artist: 'Calvin Harris', track: 'Miracle' },
     category: 'mainstream',
     gradient: 'from-rose-500 via-red-600 to-rose-950',
     streams: [
@@ -131,8 +144,10 @@ export const RADIO_STATIONS: RadioStation[] = [
     name: 'BBC Radio 1',
     shortName: 'R1',
     subtitle: 'UK National • Live',
+    nowPlaying: { artist: 'Sabrina Carpenter', track: 'Espresso' },
     category: 'mainstream',
     gradient: 'from-zinc-600 via-zinc-800 to-black',
+    bbcServiceId: 'bbc_radio_one',
     streams: ['https://stream.live.vc.bbcmedia.co.uk/bbc_radio_one'],
   },
   {
@@ -140,8 +155,10 @@ export const RADIO_STATIONS: RadioStation[] = [
     name: 'BBC Radio 2',
     shortName: 'R2',
     subtitle: 'UK Mainstream & Classics',
+    nowPlaying: { artist: 'Fleetwood Mac', track: 'Dreams' },
     category: 'mainstream',
     gradient: 'from-orange-400 via-amber-600 to-orange-950',
+    bbcServiceId: 'bbc_radio_two',
     streams: [
       'https://stream.live.vc.bbcmedia.co.uk/bbc_radio_two',
       'https://as-hls-ww-live.akamaized.net/pool_74208725/live/ww/bbc_radio_two/bbc_radio_two.isml/bbc_radio_two-audio%3d128000.norewind.m3u8',
@@ -229,6 +246,160 @@ export const DEFAULT_YOUTUBE_PRESETS: YouTubePreset[] = [
     name: 'Smooth R&B Mix',
     subtitle: 'Soul & Chill Vibes',
     videoId: 'kgx4WGK0oNU',
+  },
+];
+
+export const DEFAULT_YTMUSIC_PRESETS: YouTubePreset[] = [
+  {
+    id: 'ytm-hiphop-chill',
+    name: 'YouTube Music • Hip-Hop Chill',
+    subtitle: 'music.youtube.com Mix',
+    videoId: '5yx6BWlEVcY',
+  },
+  {
+    id: 'ytm-lofi-drive',
+    name: 'YouTube Music • Drive Focus',
+    subtitle: 'music.youtube.com Radio',
+    videoId: 'jfKfPfyJRdk',
+  },
+  {
+    id: 'ytm-synth-night',
+    name: 'YouTube Music • Night Drive',
+    subtitle: 'music.youtube.com Synthwave',
+    videoId: '4xDzrJKXOOY',
+  },
+  {
+    id: 'ytm-soul-rnb',
+    name: 'YouTube Music • R&B & Soul',
+    subtitle: 'music.youtube.com Vibes',
+    videoId: 'kgx4WGK0oNU',
+  },
+];
+
+export interface DashboardHotspot {
+  id: string;
+  label: string;
+  xPct: number;
+  yPct: number;
+  summary: string;
+  buttons: Array<{ name: string; action: string }>;
+}
+
+export const QASHQAI_DASHBOARD_HOTSPOTS: DashboardHotspot[] = [
+  {
+    id: 'steering-left',
+    label: 'Steering Left (Audio & Phone)',
+    xPct: 63,
+    yPct: 53,
+    summary: 'Left-hand steering wheel controls for audio, source, and Bluetooth calls.',
+    buttons: [
+      { name: '+ / - Toggle', action: 'Adjusts radio or media volume' },
+      { name: 'Up / Down Rocker', action: 'Skips tracks or cycles preset radio stations' },
+      { name: 'SOURCE', action: 'Switches between FM/AM, CD, USB/AUX, and Bluetooth' },
+      { name: 'Phone / Back', action: 'Answers/ends Bluetooth calls or goes back a menu' },
+    ],
+  },
+  {
+    id: 'steering-right',
+    label: 'Steering Right (Cruise & Limiter)',
+    xPct: 79,
+    yPct: 53,
+    summary: 'Right-hand steering wheel controls for Cruise Control and Speed Limiter.',
+    buttons: [
+      { name: 'CRUISE ON/OFF', action: 'Arms Cruise Control (shows green CRUISE in cluster)' },
+      { name: 'SPEED LIMITER', action: 'Caps maximum speed until pedal kickdown' },
+      { name: 'SET / -', action: 'Locks current speed or decreases target by 1 mph' },
+      { name: 'RES / +', action: 'Resumes saved speed or increases target by 1 mph' },
+      { name: 'CANCEL', action: 'Pauses cruise/limiter without clearing saved speed' },
+    ],
+  },
+  {
+    id: 'cluster',
+    label: 'Instrument Cluster & Trip',
+    xPct: 71,
+    yPct: 37,
+    summary: 'Twin-dial gauges with central LCD trip computer.',
+    buttons: [
+      { name: 'i Button (Wheel / Stalk)', action: 'Cycles MPG, range, average speed, and trip distance' },
+      { name: 'TRIP A/B Reset Pin', action: 'Resets Trip A/B odometer (hold to zero)' },
+      { name: 'Illumination Dial', action: 'Adjusts dashboard backlight brightness' },
+    ],
+  },
+  {
+    id: 'nissan-connect',
+    label: 'Nissan Connect Screen',
+    xPct: 43,
+    yPct: 50,
+    summary: '5-inch touchscreen infotainment, Sat-Nav, and rear camera unit.',
+    buttons: [
+      { name: 'MAP / NAV', action: 'Opens SD-card Sat-Nav map and postcode entry' },
+      { name: 'FM/AM / CD / AUX', action: 'Selects radio bands, CD, or USB/Bluetooth audio' },
+      { name: 'CAMERA / DAY-NIGHT', action: 'Toggles rear-view camera or screen brightness' },
+      { name: 'SETUP / INFO', action: 'Bluetooth pairing, clock, and traffic (TMC) alerts' },
+    ],
+  },
+  {
+    id: 'hazard-lock',
+    label: 'Hazard & Central Lock',
+    xPct: 43,
+    yPct: 39,
+    summary: 'Upper center console safety and locking switches.',
+    buttons: [
+      { name: 'Red Triangle', action: 'Activates hazard warning indicators' },
+      { name: 'Padlock Switch', action: 'Locks or unlocks all cabin doors & tailgate' },
+    ],
+  },
+  {
+    id: 'climate',
+    label: 'Dual-Zone Climate Control',
+    xPct: 43,
+    yPct: 64,
+    summary: 'Independent driver and passenger automatic climate panel.',
+    buttons: [
+      { name: 'AUTO', action: 'Automatically regulates fan speed & air vents' },
+      { name: 'DUAL', action: 'Splits driver & passenger temperature zones' },
+      { name: 'A/C', action: 'Engages air-conditioning compressor & dehumidifier' },
+      { name: 'Front / Rear Defrost', action: 'Clears windscreen mist and heats rear glass/mirrors' },
+      { name: 'Recirculate', action: 'Closes outside air intake in traffic or tunnels' },
+    ],
+  },
+  {
+    id: 'console',
+    label: 'Gearbox & Center Console',
+    xPct: 44,
+    yPct: 81,
+    summary: '6-speed manual / CVT shifter and lower console controls.',
+    buttons: [
+      { name: '12V Power Socket', action: 'Accessory power outlet for dashcam or phone charger' },
+      { name: 'Door Lock / Child Lock', action: 'Controls rear window & door safety locks' },
+      { name: 'Handbrake / Cupholders', action: 'Mechanical parking brake and twin console storage' },
+    ],
+  },
+  {
+    id: 'driver-panel',
+    label: 'Driver Side & Stalks',
+    xPct: 88,
+    yPct: 58,
+    summary: 'Right-side lower dash switches and steering column stalks.',
+    buttons: [
+      { name: 'Headlight / Auto Stalk', action: 'Off, Auto, Sidelights, Dipped/Main Beam & Fog lights' },
+      { name: 'Wiper Stalk', action: 'Auto rain-sensing, Intermittent, Low/High & Rear wipe' },
+      { name: 'ESP OFF / Headlight Level', action: 'Disables traction control or adjusts beam height' },
+      { name: 'Wing Mirror Knob', action: 'Selects L/R mirror adjustment & power-fold' },
+    ],
+  },
+  {
+    id: 'door-controls',
+    label: 'Interior Car Doors',
+    xPct: 93,
+    yPct: 68,
+    summary: 'Driver & passenger door armrest switches, locks, and rear child safety.',
+    buttons: [
+      { name: '4x Window Switches', action: 'Opens/closes all 4 windows (Driver has One-Touch Auto)' },
+      { name: 'Window Lock Button', action: 'Disables passenger & rear window switches for safety' },
+      { name: 'Door Lock Rocker', action: 'Locks or unlocks all cabin doors from the armrest' },
+      { name: 'Rear Child Safety Lock', action: 'Mechanical tab on rear door edge prevents inside opening' },
+    ],
   },
 ];
 

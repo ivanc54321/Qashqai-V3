@@ -13,6 +13,7 @@ export interface CarHotspotState {
 export type CameraPreset =
   | 'landing'
   | 'overview'
+  | 'carInfo'
   | 'navigation'
   | 'media'
   | 'interior'
@@ -41,6 +42,12 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraPresetConfig> = {
     autoRotate: true,
     label: 'Overview',
   },
+  carInfo: {
+    position: [5.8, 2.25, 6.8],
+    target: [0, 0.52, 0.15],
+    autoRotate: false,
+    label: 'Car Information',
+  },
   navigation: {
     position: [0, 5.8, -5.2],
     target: [0, 0.35, 1.15],
@@ -54,8 +61,8 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraPresetConfig> = {
     label: 'Media Close-Up',
   },
   interior: {
-    position: [0.34, 1.02, -0.48],
-    target: [0.34, 0.98, 1.28],
+    position: [0.34, 1.04, -0.22],
+    target: [0.34, 0.96, 1.28],
     autoRotate: false,
     label: 'Interior',
   },
@@ -79,6 +86,13 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraPresetConfig> = {
   },
 };
 
+const CINEMATIC_MUSIC_ANGLES: Array<{ position: [number, number, number]; target: [number, number, number] }> = [
+  { position: [0.35, 1.35, 5.2], target: [0, 0.65, 0.1] },    // Front
+  { position: [5.15, 1.45, 0.12], target: [0, 0.68, 0] },     // Side
+  { position: [-0.35, 1.55, -5.2], target: [0, 0.68, -0.1] }, // Back
+  { position: [0.05, 6.2, 0.95], target: [0, 0.4, 0] },       // Top
+];
+
 interface CarSceneProps {
   hotspotState: CarHotspotState;
   onToggleHotspot: (key: keyof CarHotspotState) => void;
@@ -87,6 +101,7 @@ interface CarSceneProps {
   menuCollapsed: boolean;
   showLaneLines: boolean;
   layoutMode: LayoutMode;
+  cinematicMusicMode?: boolean;
 }
 
 declare global {
@@ -375,6 +390,7 @@ export const CarScene: React.FC<CarSceneProps> = ({
   menuCollapsed,
   showLaneLines,
   layoutMode,
+  cinematicMusicMode = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef<CarHotspotState>(hotspotState);
@@ -400,15 +416,50 @@ export const CarScene: React.FC<CarSceneProps> = ({
   const [isLoaded, setIsLoaded] = useState<boolean>(false);
   const [orbitedTrigger, setOrbitedTrigger] = useState<number>(-1);
   const presetTriggerRef = useRef<number>(presetTrigger);
+  const cinematicIdxRef = useRef<number>(0);
 
   const isUserOrbited = orbitedTrigger === presetTrigger;
+
+  useEffect(() => {
+    if (!cinematicMusicMode || isUserOrbited) {
+      return;
+    }
+
+    const glideNextAngle = () => {
+      const cam = cameraRef.current;
+      const ctrls = controlsRef.current;
+      if (!cam || !ctrls) return;
+      const angle = CINEMATIC_MUSIC_ANGLES[cinematicIdxRef.current % CINEMATIC_MUSIC_ANGLES.length];
+      cinematicIdxRef.current = (cinematicIdxRef.current + 1) % CINEMATIC_MUSIC_ANGLES.length;
+      ctrls.autoRotate = false;
+      transitionRef.current = {
+        active: true,
+        startTime: performance.now(),
+        duration: 1.5,
+        fromPos: cam.position.clone(),
+        toPos: new THREE.Vector3(...angle.position),
+        fromTarget: ctrls.target.clone(),
+        toTarget: new THREE.Vector3(...angle.target),
+        endAutoRotate: false,
+      };
+    };
+
+    const initialTimer = setTimeout(glideNextAngle, 600);
+    const intervalId = setInterval(glideNextAngle, 5200);
+    return () => {
+      clearTimeout(initialTimer);
+      clearInterval(intervalId);
+      transitionRef.current.active = false;
+    };
+  }, [cinematicMusicMode, isUserOrbited]);
 
   const setOrbitLimits = (presetKey: CameraPreset, controls: OrbitControls) => {
     const isInterior = presetKey === 'interior';
     controls.minDistance = isInterior ? 0.15 : 2.2;
-    controls.maxDistance = isInterior ? 3.8 : 18;
+    controls.maxDistance = isInterior ? 2.1 : 18;
     controls.maxPolarAngle = isInterior ? Math.PI - 0.12 : Math.PI / 2 - 0.025;
     controls.minPolarAngle = 0.12;
+    controls.rotateSpeed = isInterior ? -0.55 : 0.85;
   };
 
   const triggerGlideToPreset = (presetKey: CameraPreset) => {
@@ -454,7 +505,7 @@ export const CarScene: React.FC<CarSceneProps> = ({
     const ctrls = controlsRef.current;
     if (!cam || !ctrls) return;
     const cfg = CAMERA_PRESETS[cameraPreset];
-    if (cameraPreset === 'interior') setOrbitLimits(cameraPreset, ctrls);
+    setOrbitLimits(cameraPreset, ctrls);
     ctrls.autoRotate = false;
     transitionRef.current = {
       active: true,
@@ -496,6 +547,8 @@ export const CarScene: React.FC<CarSceneProps> = ({
         } else {
           camera.clearViewOffset();
         }
+      } else if (presetRef.current === 'carInfo') {
+        camera.setViewOffset(w, h, 0, h * 0.17, w, h);
       } else if (menuCollapsedRef.current) {
         camera.clearViewOffset();
       } else if (mode === 'vertical-mobile') {
@@ -1071,7 +1124,12 @@ export const CarScene: React.FC<CarSceneProps> = ({
 
   return (
     <div className="relative w-full h-full">
-      <div ref={containerRef} className="w-full h-full cursor-grab active:cursor-grabbing" />
+      <div
+        ref={containerRef}
+        className={`w-full h-full cursor-grab active:cursor-grabbing ${
+          cameraPreset === 'interior' ? '-scale-x-100' : ''
+        }`}
+      />
 
       {isLoaded && isUserOrbited && (
         <button

@@ -19,6 +19,7 @@ import {
   Mic,
   Coffee,
   Hand,
+  Info,
 } from 'lucide-react';
 import { CarScene, type CarHotspotState, type CameraPreset, type LayoutMode } from './components/CarScene';
 import { MenuStrip, type TabKey, type MediaMode } from './components/MenuStrip';
@@ -33,6 +34,7 @@ import {
   playSpeedCameraChime,
   type SpeedCamera,
 } from './utils/speedCameras';
+import { QASHQAI_DASHBOARD_HOTSPOTS } from './data/qashqaiData';
 
 type Gear = 'P' | 'R' | 'N' | 'D';
 type DriveMode = 'Eco' | 'Comfort' | 'Sport';
@@ -60,6 +62,70 @@ function detectLayoutMode(): LayoutMode {
   return 'horizontal-tablet';
 }
 
+const MAIN_INTERIOR_BG =
+  'https://parkers-images.bauersecure.com/wp-images/3183/main-interior/930x620/nmgb_431_09.jpg';
+
+const FULL_VISUALIZER_BARS = [
+  42, 74, 58, 92, 48, 84, 66, 98, 54, 78, 62, 88, 44, 72, 95, 60, 82, 50,
+  76, 90, 56, 86, 68, 100, 52, 80, 64, 90, 46, 74, 88, 58, 70, 94, 50, 66,
+];
+
+interface DockExpandButtonProps {
+  label: string;
+  ariaLabel: string;
+  title: string;
+  active: boolean;
+  compact?: boolean;
+  activeClassName?: string;
+  inactiveClassName?: string;
+  liveDotColor?: string;
+  onClick: () => void;
+  children: React.ReactNode;
+}
+
+function DockExpandButton({
+  label,
+  ariaLabel,
+  title,
+  active,
+  compact = false,
+  activeClassName = 'bg-white text-black',
+  inactiveClassName = 'text-zinc-400 hover:bg-white/10 hover:text-white',
+  liveDotColor,
+  onClick,
+  children,
+}: DockExpandButtonProps) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`group relative inline-flex ${
+        compact ? 'h-8 px-2' : 'h-9 px-2.5'
+      } items-center justify-center rounded-xl transition-all duration-200 cursor-pointer ${
+        active ? activeClassName : inactiveClassName
+      }`}
+      title={title}
+      aria-label={ariaLabel}
+    >
+      {children}
+      <span
+        className={`overflow-hidden whitespace-nowrap text-[11px] font-semibold transition-all duration-200 ${
+          active
+            ? 'ml-1.5 max-w-[84px] opacity-100'
+            : 'ml-0 max-w-0 opacity-0 group-hover:ml-1.5 group-hover:max-w-[84px] group-hover:opacity-100 group-active:ml-1.5 group-active:max-w-[84px] group-active:opacity-100'
+        }`}
+      >
+        {label}
+      </span>
+      {liveDotColor && (
+        <span
+          className={`absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full ${liveDotColor} animate-pulse`}
+        />
+      )}
+    </button>
+  );
+}
+
 export function App() {
   const [layoutMode, setLayoutMode] = useState<LayoutMode>(detectLayoutMode);
   const [showMobileLanding, setShowMobileLanding] = useState<boolean>(
@@ -71,6 +137,10 @@ export function App() {
     trunkOpen: false,
   });
   const [activeTab, setActiveTab] = useState<TabKey>('navigation');
+  const [interiorBgUrl, setInteriorBgUrl] = useState<string>(MAIN_INTERIOR_BG);
+  const [activeDashHotspotId, setActiveDashHotspotId] = useState<string>(
+    QASHQAI_DASHBOARD_HOTSPOTS[0].id
+  );
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('overview');
   const [presetTrigger, setPresetTrigger] = useState<number>(1);
   const [menuCollapsed, setMenuCollapsed] = useState<boolean>(true);
@@ -356,7 +426,7 @@ export function App() {
   const activeCameraLimit = nearestCamera?.camera.maxspeed ?? 30;
   const isOverSpeed = gear === 'D' && displayedSpeed > activeCameraLimit;
   const showLaneLines =
-    activeTab !== 'interior' && (gear === 'D' || activeTab === 'navigation');
+    activeTab !== 'interior' && activeTab !== 'carInfo' && (gear === 'D' || activeTab === 'navigation');
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-black font-sans select-none">
@@ -390,7 +460,48 @@ export function App() {
             menuCollapsed={menuCollapsed}
             showLaneLines={showLaneLines && !showMobileLanding}
             layoutMode={layoutMode}
+            cinematicMusicMode={activeTab === 'media' && isAudioPlaying && !showMobileLanding}
           />
+          {activeTab === 'interior' && !showMobileLanding && (
+            <div className="pointer-events-none absolute inset-0 z-10 bg-black">
+              <img
+                src={interiorBgUrl}
+                alt="Nissan Qashqai J10 interior"
+                className="h-full w-full object-cover object-center"
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.12) 35%, rgba(0,0,0,0.2) 72%, rgba(0,0,0,0.65) 100%)',
+                }}
+              />
+              {interiorBgUrl === MAIN_INTERIOR_BG &&
+                QASHQAI_DASHBOARD_HOTSPOTS.map((spot) => {
+                  const isSelected = activeDashHotspotId === spot.id;
+                  return (
+                    <button
+                      key={spot.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveDashHotspotId(spot.id);
+                        if (menuCollapsed) setMenuCollapsed(false);
+                      }}
+                      style={{ left: `${spot.xPct}%`, top: `${spot.yPct}%` }}
+                      className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full border transition cursor-pointer ${
+                        isSelected
+                          ? 'scale-110 border-white bg-white text-black shadow-[0_0_16px_rgba(255,255,255,0.85)]'
+                          : 'border-white/70 bg-black/70 text-white hover:scale-110 hover:bg-white hover:text-black'
+                      }`}
+                      title={spot.label}
+                      aria-label={`Inspect ${spot.label}`}
+                    >
+                      <span className="text-[11px] font-bold">i</span>
+                    </button>
+                  );
+                })}
+            </div>
+          )}
         </section>
 
         {/* Driving HUD Overlay (Speed Camera Radar & Reverse Assist) */}
@@ -503,20 +614,28 @@ export function App() {
           className={`pointer-events-none absolute z-20 flex flex-col transition-all duration-300 ${
             showMobileLanding ? 'hidden' : ''
           } ${
-            layoutMode === 'vertical-mobile'
-              ? menuCollapsed
-                ? 'bottom-12 right-0 w-auto justify-end p-2'
-                : 'inset-x-0 top-[38%] bottom-12 justify-stretch p-2'
-              : layoutMode === 'horizontal-mobile'
+            activeTab === 'carInfo' && !menuCollapsed
+              ? 'top-0 inset-x-0 p-2 lg:p-3'
+              : layoutMode === 'vertical-mobile'
                 ? menuCollapsed
-                  ? 'top-0 bottom-11 right-0 w-auto justify-center p-2'
-                  : 'top-0 bottom-11 right-0 w-[65%] justify-stretch p-2'
-                : menuCollapsed
-                  ? 'top-0 bottom-14 right-0 w-auto justify-center p-3 lg:p-4'
-                  : 'top-0 bottom-14 right-0 w-[62%] max-w-[820px] justify-stretch p-3 lg:p-4'
+                  ? 'bottom-12 right-0 w-auto justify-end p-2'
+                  : 'inset-x-0 top-[38%] bottom-12 justify-stretch p-2'
+                : layoutMode === 'horizontal-mobile'
+                  ? menuCollapsed
+                    ? `top-0 bottom-11 ${activeTab === 'interior' ? 'left-0' : 'right-0'} w-auto justify-center p-2`
+                    : `top-0 ${activeTab === 'media' ? 'bottom-[110px]' : 'bottom-11'} ${activeTab === 'interior' ? 'left-0 w-[52%]' : 'right-0 w-[65%]'} justify-stretch p-2`
+                  : menuCollapsed
+                    ? `top-0 bottom-14 ${activeTab === 'interior' ? 'left-0' : 'right-0'} w-auto justify-center p-3 lg:p-4`
+                    : `top-0 ${activeTab === 'media' ? 'bottom-[118px]' : 'bottom-14'} ${activeTab === 'interior' ? 'left-0 w-[44%] max-w-[520px]' : 'right-0 w-[62%] max-w-[820px]'} justify-stretch p-3 lg:p-4`
           }`}
         >
-          <div className="pointer-events-auto h-full max-h-full overflow-y-auto">
+          <div
+            className={`pointer-events-auto ${
+              activeTab === 'carInfo' && !menuCollapsed
+                ? 'h-auto'
+                : 'h-full max-h-full overflow-y-auto'
+            }`}
+          >
             <MenuStrip
               activeTab={activeTab}
               onSelectTab={handleSelectTab}
@@ -558,9 +677,11 @@ export function App() {
               layoutMode={layoutMode}
               gear={gear}
               speedMph={displayedSpeed}
-              driveMode={driveMode}
-              onDriveModeChange={setDriveMode}
               cabinCamActive={cabinCamActive}
+              interiorBgUrl={interiorBgUrl}
+              onSelectInteriorBg={setInteriorBgUrl}
+              activeDashHotspotId={activeDashHotspotId}
+              onSelectDashHotspot={setActiveDashHotspotId}
               onCabinCamActiveChange={setCabinCamActive}
               onCabinGesture={handleCabinGesture}
               onAutoNightDim={setNightDim}
@@ -711,6 +832,35 @@ export function App() {
         />
       )}
 
+      {/* Full-Width Bottom Apple-Style Audio Visualizer (Media Mode) */}
+      {activeTab === 'media' && !showMobileLanding && (
+        <div
+          className="pointer-events-none fixed inset-x-3 sm:inset-x-4 bottom-13 sm:bottom-15 z-25 flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-black/75 px-4 py-2.5 backdrop-blur-2xl shadow-2xl"
+          aria-label="Audio Visualizer"
+        >
+          <div className="min-w-0 max-w-[38%] sm:max-w-[32%] shrink-0">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
+              {isAudioPlaying ? 'Now Playing' : 'Visualizer'}
+            </div>
+            <div className="truncate text-xs font-medium text-zinc-100">{nowPlayingLabel}</div>
+          </div>
+          <div className="flex h-8 flex-1 items-end justify-between gap-[3px]" aria-hidden="true">
+            {FULL_VISUALIZER_BARS.map((heightPct, idx) => (
+              <span
+                key={idx}
+                className={`w-[3px] rounded-full transition-all duration-300 ${
+                  isAudioPlaying ? 'apple-eq-bar bg-white/80' : 'bg-white/20'
+                }`}
+                style={{
+                  height: isAudioPlaying ? `${heightPct}%` : '22%',
+                  animationDelay: `${(idx % 9) * 95}ms`,
+                }}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Bottom Tesla-Style Infotainment Dock Bar */}
       <footer
         className={`fixed inset-x-0 bottom-0 z-30 flex items-center justify-between border-t border-white/10 bg-black/85 backdrop-blur-xl text-zinc-200 ${
@@ -763,138 +913,124 @@ export function App() {
         </div>
 
         {/* Center Quick Car, Tabs & Persistent Mini Media Player */}
-        <div className="flex items-center gap-1 sm:gap-2">
+        <div className="flex items-center gap-1 sm:gap-1.5">
           {layoutMode !== 'vertical-mobile' && (
             <>
-              <button
-                type="button"
+              <DockExpandButton
+                label="Lights"
+                ariaLabel="Dock Lights"
+                title="Toggle Headlights"
+                active={hotspotState.headlights}
+                activeClassName="bg-white/15 text-white"
                 onClick={() => handleToggleHotspot('headlights')}
-                className={`flex h-9 w-9 items-center justify-center rounded-xl transition cursor-pointer ${
-                  hotspotState.headlights ? 'bg-white/15 text-white' : 'text-zinc-400 hover:bg-white/10 hover:text-white'
-                }`}
-                title="Lights"
-                aria-label="Dock Lights"
               >
-                <Lightbulb className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
+                <Lightbulb className="h-4 w-4 shrink-0" />
+              </DockExpandButton>
+              <DockExpandButton
+                label="Doors"
+                ariaLabel="Dock Doors"
+                title="Toggle Doors"
+                active={hotspotState.doorsOpen}
+                activeClassName="bg-white/15 text-white"
                 onClick={() => handleToggleHotspot('doorsOpen')}
-                className={`flex h-9 w-9 items-center justify-center rounded-xl transition cursor-pointer ${
-                  hotspotState.doorsOpen ? 'bg-white/15 text-white' : 'text-zinc-400 hover:bg-white/10 hover:text-white'
-                }`}
-                title="Doors"
-                aria-label="Dock Doors"
               >
-                <DoorOpen className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
+                <DoorOpen className="h-4 w-4 shrink-0" />
+              </DockExpandButton>
+              <DockExpandButton
+                label="Trunk"
+                ariaLabel="Dock Trunk"
+                title="Toggle Trunk"
+                active={hotspotState.trunkOpen}
+                activeClassName="bg-white/15 text-white"
                 onClick={() => handleToggleHotspot('trunkOpen')}
-                className={`flex h-9 w-9 items-center justify-center rounded-xl transition cursor-pointer ${
-                  hotspotState.trunkOpen ? 'bg-white/15 text-white' : 'text-zinc-400 hover:bg-white/10 hover:text-white'
-                }`}
-                title="Trunk"
-                aria-label="Dock Trunk"
               >
-                <PackageOpen className="h-4 w-4" />
-              </button>
+                <PackageOpen className="h-4 w-4 shrink-0" />
+              </DockExpandButton>
 
               <div className="h-5 w-px bg-white/10 mx-0.5" />
             </>
           )}
 
-          <button
-            type="button"
-            onClick={() => handleSelectTab('overview')}
-            className={`flex ${layoutMode === 'vertical-mobile' ? 'h-8 w-8' : 'h-9 w-9'} items-center justify-center rounded-xl transition cursor-pointer ${
-              activeTab === 'overview' && !menuCollapsed
-                ? 'bg-white text-black'
-                : 'text-zinc-400 hover:bg-white/10 hover:text-white'
-            }`}
+          <DockExpandButton
+            label="Overview"
+            ariaLabel="Dock Overview"
             title="Vehicle Overview"
-            aria-label="Dock Overview"
+            active={activeTab === 'overview' && !menuCollapsed}
+            compact={layoutMode === 'vertical-mobile'}
+            onClick={() => handleSelectTab('overview')}
           >
-            <Car className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSelectTab('navigation')}
-            className={`flex ${layoutMode === 'vertical-mobile' ? 'h-8 w-8' : 'h-9 w-9'} items-center justify-center rounded-xl transition cursor-pointer ${
-              activeTab === 'navigation' && !menuCollapsed
-                ? 'bg-white text-black'
-                : 'text-zinc-400 hover:bg-white/10 hover:text-white'
-            }`}
+            <Car className="h-4 w-4 shrink-0" />
+          </DockExpandButton>
+          <DockExpandButton
+            label="Car Info"
+            ariaLabel="Dock Car Information"
+            title="Car Information"
+            active={activeTab === 'carInfo' && !menuCollapsed}
+            compact={layoutMode === 'vertical-mobile'}
+            onClick={() => handleSelectTab('carInfo')}
+          >
+            <Info className="h-4 w-4 shrink-0" />
+          </DockExpandButton>
+          <DockExpandButton
+            label="Nav"
+            ariaLabel="Dock Navigation"
             title="Navigation"
-            aria-label="Dock Navigation"
+            active={activeTab === 'navigation' && !menuCollapsed}
+            compact={layoutMode === 'vertical-mobile'}
+            onClick={() => handleSelectTab('navigation')}
           >
-            <Navigation className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSelectTab('media')}
-            className={`relative flex ${layoutMode === 'vertical-mobile' ? 'h-8 w-8' : 'h-9 w-9'} items-center justify-center rounded-xl transition cursor-pointer ${
-              activeTab === 'media' && !menuCollapsed
-                ? 'bg-white text-black'
-                : 'text-zinc-400 hover:bg-white/10 hover:text-white'
-            }`}
+            <Navigation className="h-4 w-4 shrink-0" />
+          </DockExpandButton>
+          <DockExpandButton
+            label="Media"
+            ariaLabel="Dock Media"
             title="Media & Radio"
-            aria-label="Dock Media"
+            active={activeTab === 'media' && !menuCollapsed}
+            compact={layoutMode === 'vertical-mobile'}
+            liveDotColor={radioLive ? 'bg-red-500' : undefined}
+            onClick={() => handleSelectTab('media')}
           >
-            <Radio className="h-4 w-4" />
-            {radioLive && (
-              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500 animate-pulse" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSelectTab('camera')}
-            className={`relative flex ${layoutMode === 'vertical-mobile' ? 'h-8 w-8' : 'h-9 w-9'} items-center justify-center rounded-xl transition cursor-pointer ${
-              activeTab === 'camera' && !menuCollapsed
-                ? 'bg-white text-black'
-                : 'text-zinc-400 hover:bg-white/10 hover:text-white'
-            }`}
+            <Radio className="h-4 w-4 shrink-0" />
+          </DockExpandButton>
+          <DockExpandButton
+            label="Cam"
+            ariaLabel="Dock Cabin Cam"
             title="Cabin Cam"
-            aria-label="Dock Cabin Cam"
+            active={activeTab === 'camera' && !menuCollapsed}
+            compact={layoutMode === 'vertical-mobile'}
+            liveDotColor={cabinCamActive ? 'bg-red-500' : undefined}
+            onClick={() => handleSelectTab('camera')}
           >
-            <Camera className="h-4 w-4" />
-            {cabinCamActive && (
-              <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500 animate-pulse" />
-            )}
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSelectTab('interior')}
-            className={`flex ${layoutMode === 'vertical-mobile' ? 'h-8 w-8' : 'h-9 w-9'} items-center justify-center rounded-xl transition cursor-pointer ${
-              activeTab === 'interior' && !menuCollapsed
-                ? 'bg-white text-black'
-                : 'text-zinc-400 hover:bg-white/10 hover:text-white'
-            }`}
+            <Camera className="h-4 w-4 shrink-0" />
+          </DockExpandButton>
+          <DockExpandButton
+            label="Interior"
+            ariaLabel="Dock Interior"
             title="Interior view"
-            aria-label="Dock Interior"
+            active={activeTab === 'interior' && !menuCollapsed}
+            compact={layoutMode === 'vertical-mobile'}
+            onClick={() => handleSelectTab('interior')}
           >
-            <Gauge className="h-4 w-4" />
-          </button>
+            <Gauge className="h-4 w-4 shrink-0" />
+          </DockExpandButton>
 
-          {/* Voice AI Assistant Mic Button */}
-          <button
-            type="button"
-            onClick={() => setAssistantOpen((o) => !o)}
-            className={`relative flex ${layoutMode === 'vertical-mobile' ? 'h-8 w-8' : 'h-9 w-9'} items-center justify-center rounded-xl transition cursor-pointer ${
-              assistantOpen
-                ? 'bg-gradient-to-tr from-blue-500 via-sky-400 to-emerald-400 text-white shadow-[0_0_18px_rgba(56,189,248,0.65)]'
-                : wakeWordActive
-                  ? 'border border-emerald-400/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
-                  : 'border border-sky-400/25 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 hover:text-white'
-            }`}
+          <DockExpandButton
+            label="Voice AI"
+            ariaLabel="Voice AI Assistant"
             title="Qashqai Voice AI Assistant"
-            aria-label="Voice AI Assistant"
+            active={assistantOpen}
+            compact={layoutMode === 'vertical-mobile'}
+            activeClassName="bg-gradient-to-tr from-blue-500 via-sky-400 to-emerald-400 text-white shadow-[0_0_18px_rgba(56,189,248,0.65)]"
+            inactiveClassName={
+              wakeWordActive
+                ? 'border border-emerald-400/40 bg-emerald-500/15 text-emerald-300 hover:bg-emerald-500/25'
+                : 'border border-sky-400/25 bg-sky-500/10 text-sky-300 hover:bg-sky-500/20 hover:text-white'
+            }
+            liveDotColor={wakeWordActive && !assistantOpen ? 'bg-emerald-400' : undefined}
+            onClick={() => setAssistantOpen((o) => !o)}
           >
-            <Mic className="h-4 w-4" />
-            {wakeWordActive && !assistantOpen && (
-              <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-            )}
-          </button>
+            <Mic className="h-4 w-4 shrink-0" />
+          </DockExpandButton>
 
           {/* Persistent Mini Media Bar */}
           <div className="hidden lg:flex items-center gap-2 ml-1 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-1">
