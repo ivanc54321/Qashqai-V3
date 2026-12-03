@@ -759,34 +759,38 @@ export function App() {
         </section>
       </main>
 
-      {/* Gemini AI Section Guide Prompt */}
+      {/* Gemini AI Minimalist Bottom Text Overlay */}
       {geminiPrompt && !showMobileLanding && !assistantOpen && (
         <div
-          className="fixed top-16 left-1/2 z-35 flex w-[min(460px,calc(100vw-2rem))] -translate-x-1/2 items-center gap-2.5 rounded-2xl border border-sky-400/30 bg-black/85 px-3.5 py-2.5 backdrop-blur-2xl shadow-2xl"
+          className={`fixed left-3 sm:left-4 z-35 flex items-center gap-2 rounded-full border border-white/10 bg-black/55 px-3 py-1.5 backdrop-blur-md shadow-lg ${
+            activeTab === 'media'
+              ? 'bottom-30 sm:bottom-32'
+              : activeTab === 'carInfo' || activeTab === 'engine'
+                ? 'bottom-16'
+                : 'bottom-16'
+          }`}
           role="status"
           aria-label="Gemini AI Section Prompt"
         >
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-blue-500 via-sky-400 to-emerald-400 text-white">
-            <Sparkles className="h-3.5 w-3.5" />
-          </span>
-          <p className="min-w-0 flex-1 text-xs font-medium text-zinc-100">{geminiPrompt.text}</p>
+          <Sparkles className="h-3 w-3 shrink-0 text-sky-400" />
           <button
             type="button"
             onClick={() => {
               setGeminiPrompt(null);
               setAssistantOpen(true);
             }}
-            className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-black hover:bg-zinc-200 transition cursor-pointer"
+            className="text-[11px] font-medium text-zinc-200 hover:text-white transition cursor-pointer truncate max-w-[320px] sm:max-w-[420px]"
+            title="Tap to ask Gemini"
           >
-            Ask Gemini
+            {geminiPrompt.text}
           </button>
           <button
             type="button"
             onClick={() => setGeminiPrompt(null)}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-zinc-400 hover:bg-white/10 hover:text-white transition cursor-pointer"
+            className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-zinc-500 hover:text-white transition cursor-pointer"
             aria-label="Dismiss Gemini prompt"
           >
-            <X className="h-3.5 w-3.5" />
+            <X className="h-3 w-3" />
           </button>
         </div>
       )}
