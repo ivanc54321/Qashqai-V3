@@ -21,6 +21,8 @@ import {
   Hand,
   Info,
   Wrench,
+  Sparkles,
+  X,
 } from 'lucide-react';
 import { CarScene, type CarHotspotState, type CameraPreset, type LayoutMode } from './components/CarScene';
 import { MenuStrip, type TabKey, type MediaMode } from './components/MenuStrip';
@@ -36,6 +38,7 @@ import {
   type SpeedCamera,
 } from './utils/speedCameras';
 import { QASHQAI_DASHBOARD_HOTSPOTS, QASHQAI_ENGINE_HOTSPOTS } from './data/qashqaiData';
+import { speakReply } from './utils/voiceAssistant';
 
 type Gear = 'P' | 'R' | 'N' | 'D';
 type DriveMode = 'Eco' | 'Comfort' | 'Sport';
@@ -67,6 +70,17 @@ const MAIN_INTERIOR_BG =
   'https://parkers-images.bauersecure.com/wp-images/3183/main-interior/930x620/nmgb_431_09.jpg';
 
 const MAIN_ENGINE_BG = 'images/qashqai-engine-bay.jpg';
+
+const SECTION_LABELS: Record<TabKey, string> = {
+  overview: 'Vehicle Overview',
+  carInfo: 'Car Information',
+  navigation: 'Navigation',
+  media: 'Media & Radio',
+  interior: 'the Interior',
+  engine: 'the Engine Bay',
+  camera: 'Cabin Cam',
+  about: 'DriveSmart',
+};
 
 const FULL_VISUALIZER_BARS = [
   42, 74, 58, 92, 48, 84, 66, 98, 54, 78, 62, 88, 44, 72, 95, 60, 82, 50,
@@ -147,6 +161,8 @@ export function App() {
   const [activeEngineHotspotId, setActiveEngineHotspotId] = useState<string>(
     QASHQAI_ENGINE_HOTSPOTS[0].id
   );
+  const [geminiPrompt, setGeminiPrompt] = useState<{ tab: TabKey; text: string } | null>(null);
+  const geminiTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('overview');
   const [presetTrigger, setPresetTrigger] = useState<number>(1);
   const [menuCollapsed, setMenuCollapsed] = useState<boolean>(true);
@@ -377,6 +393,11 @@ export function App() {
       handleSelectCameraPreset(
         tab === 'camera' || tab === 'about' || tab === 'engine' ? 'overview' : tab
       );
+      const text = `Ivan, what would you like to know about ${SECTION_LABELS[tab]}?`;
+      setGeminiPrompt({ tab, text });
+      if (geminiTimerRef.current) clearTimeout(geminiTimerRef.current);
+      geminiTimerRef.current = setTimeout(() => setGeminiPrompt(null), 6500);
+      speakReply(text);
     },
     [menuCollapsed, handleSelectCameraPreset]
   );
@@ -511,42 +532,37 @@ export function App() {
             </div>
           )}
           {activeTab === 'engine' && !showMobileLanding && (
-            <div className="pointer-events-none absolute inset-0 z-10 bg-black">
-              <img
-                src={MAIN_ENGINE_BG}
-                alt="Nissan Qashqai J10 1.5 dCi Engine Bay"
-                className="h-full w-full object-cover object-center"
-              />
-              <div
-                className="absolute inset-0"
-                style={{
-                  background:
-                    'linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.12) 35%, rgba(0,0,0,0.2) 72%, rgba(0,0,0,0.65) 100%)',
-                }}
-              />
-              {QASHQAI_ENGINE_HOTSPOTS.map((spot) => {
-                const isSelected = activeEngineHotspotId === spot.id;
-                return (
-                  <button
-                    key={spot.id}
-                    type="button"
-                    onClick={() => {
-                      setActiveEngineHotspotId(spot.id);
-                      if (menuCollapsed) setMenuCollapsed(false);
-                    }}
-                    style={{ left: `${spot.xPct}%`, top: `${spot.yPct}%` }}
-                    className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full border transition cursor-pointer ${
-                      isSelected
-                        ? 'scale-110 border-white bg-white text-black shadow-[0_0_16px_rgba(255,255,255,0.85)]'
-                        : 'border-white/70 bg-black/70 text-white hover:scale-110 hover:bg-white hover:text-black'
-                    }`}
-                    title={spot.label}
-                    aria-label={`Inspect ${spot.label}`}
-                  >
-                    <span className="text-[11px] font-bold">i</span>
-                  </button>
-                );
-              })}
+            <div className="pointer-events-none absolute inset-x-0 top-14 bottom-44 z-10 flex items-center justify-center bg-black px-4 py-2">
+              <div className="relative h-full max-h-full max-w-full aspect-[4/3] overflow-hidden rounded-2xl border border-white/10 shadow-2xl">
+                <img
+                  src={MAIN_ENGINE_BG}
+                  alt="Nissan Qashqai J10 1.5 dCi Engine Bay"
+                  className="h-full w-full object-contain"
+                />
+                {QASHQAI_ENGINE_HOTSPOTS.map((spot) => {
+                  const isSelected = activeEngineHotspotId === spot.id;
+                  return (
+                    <button
+                      key={spot.id}
+                      type="button"
+                      onClick={() => {
+                        setActiveEngineHotspotId(spot.id);
+                        if (menuCollapsed) setMenuCollapsed(false);
+                      }}
+                      style={{ left: `${spot.xPct}%`, top: `${spot.yPct}%` }}
+                      className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full border transition cursor-pointer ${
+                        isSelected
+                          ? 'scale-110 border-white bg-white text-black shadow-[0_0_16px_rgba(255,255,255,0.85)]'
+                          : 'border-white/80 bg-black/75 text-white hover:scale-110 hover:bg-white hover:text-black'
+                      }`}
+                      title={spot.label}
+                      aria-label={`Inspect ${spot.label}`}
+                    >
+                      <span className="text-[11px] font-bold">i</span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           )}
         </section>
@@ -661,7 +677,7 @@ export function App() {
           className={`pointer-events-none absolute z-20 flex flex-col transition-all duration-300 ${
             showMobileLanding ? 'hidden' : ''
           } ${
-            activeTab === 'carInfo' && !menuCollapsed
+            (activeTab === 'carInfo' || activeTab === 'engine') && !menuCollapsed
               ? 'top-0 inset-x-0 p-2 lg:p-3'
               : layoutMode === 'vertical-mobile'
                 ? menuCollapsed
@@ -678,7 +694,7 @@ export function App() {
         >
           <div
             className={`pointer-events-auto ${
-              activeTab === 'carInfo' && !menuCollapsed
+              (activeTab === 'carInfo' || activeTab === 'engine') && !menuCollapsed
                 ? 'h-auto'
                 : 'h-full max-h-full overflow-y-auto'
             }`}
@@ -742,6 +758,38 @@ export function App() {
           </div>
         </section>
       </main>
+
+      {/* Gemini AI Section Guide Prompt */}
+      {geminiPrompt && !showMobileLanding && !assistantOpen && (
+        <div
+          className="fixed top-16 left-1/2 z-35 flex w-[min(460px,calc(100vw-2rem))] -translate-x-1/2 items-center gap-2.5 rounded-2xl border border-sky-400/30 bg-black/85 px-3.5 py-2.5 backdrop-blur-2xl shadow-2xl"
+          role="status"
+          aria-label="Gemini AI Section Prompt"
+        >
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-gradient-to-tr from-blue-500 via-sky-400 to-emerald-400 text-white">
+            <Sparkles className="h-3.5 w-3.5" />
+          </span>
+          <p className="min-w-0 flex-1 text-xs font-medium text-zinc-100">{geminiPrompt.text}</p>
+          <button
+            type="button"
+            onClick={() => {
+              setGeminiPrompt(null);
+              setAssistantOpen(true);
+            }}
+            className="shrink-0 rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-black hover:bg-zinc-200 transition cursor-pointer"
+          >
+            Ask Gemini
+          </button>
+          <button
+            type="button"
+            onClick={() => setGeminiPrompt(null)}
+            className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-zinc-400 hover:bg-white/10 hover:text-white transition cursor-pointer"
+            aria-label="Dismiss Gemini prompt"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Auto Night Dimmer Overlay */}
       {nightDim && (

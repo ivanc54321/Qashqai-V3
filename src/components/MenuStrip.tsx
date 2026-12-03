@@ -825,9 +825,9 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
         {/* Sleek Top Status Bar + Tab Switcher */}
         <div
           className={`flex ${
-            activeTab === 'carInfo' ? 'flex-nowrap overflow-x-auto' : 'flex-wrap'
+            activeTab === 'carInfo' || activeTab === 'engine' ? 'flex-nowrap overflow-x-auto' : 'flex-wrap'
           } items-center justify-between gap-2 rounded-2xl border border-white/10 bg-black/65 backdrop-blur-xl shadow-xl ${
-            isCompact || activeTab === 'carInfo' ? 'px-3 py-1.5' : 'px-3.5 py-2'
+            isCompact || activeTab === 'carInfo' || activeTab === 'engine' ? 'px-3 py-1.5' : 'px-3.5 py-2'
           }`}
         >
           <div className="flex items-center gap-2 min-w-0">
@@ -2286,60 +2286,60 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
         )}
 
         {activeTab === 'engine' && (
-          <div className="flex flex-col gap-2.5 rounded-2xl border border-white/10 bg-black/70 p-3.5 backdrop-blur-xl shadow-xl">
-            <div className="flex items-center gap-3">
-              <Wrench className="h-5 w-5 shrink-0 text-amber-400" />
-              <div className="min-w-0 flex-1">
-                <h2 className="text-sm font-semibold text-white">Engine view</h2>
-                <p className="text-xs text-zinc-400">2012 Qashqai J10 • 1.5 dCi (K9K)</p>
-              </div>
-              <span className="rounded-lg border border-amber-400/25 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
-                110 PS Diesel
-              </span>
-            </div>
-
+          <div className="pointer-events-auto fixed bottom-14 sm:bottom-15 inset-x-3 sm:inset-x-4 z-30 rounded-2xl sm:rounded-3xl border border-white/10 bg-black/85 p-3 sm:p-3.5 backdrop-blur-2xl shadow-2xl">
             {(() => {
               const selectedSpot =
                 QASHQAI_ENGINE_HOTSPOTS.find((s) => s.id === activeEngineHotspotId) ??
                 QASHQAI_ENGINE_HOTSPOTS[0];
               return (
-                <div className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
-                      Engine Bay & Fluid Guide
-                    </span>
-                    <span className="text-[10px] text-zinc-500">Tap pin or component</span>
+                <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12 md:items-center md:gap-4">
+                  <div className="flex flex-col gap-2 md:col-span-5">
+                    <div className="flex items-center gap-2.5">
+                      <Wrench className="h-4 w-4 shrink-0 text-amber-400" />
+                      <div className="min-w-0 flex-1">
+                        <h2 className="text-xs sm:text-sm font-semibold text-white">
+                          Engine Bay • 1.5 dCi (K9K)
+                        </h2>
+                        <p className="text-[10px] text-zinc-400">
+                          Tap any pin on the engine or select a component
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-1">
+                      {QASHQAI_ENGINE_HOTSPOTS.map((spot) => {
+                        const active = spot.id === selectedSpot.id;
+                        return (
+                          <button
+                            key={spot.id}
+                            type="button"
+                            onClick={() => onSelectEngineHotspot?.(spot.id)}
+                            className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold transition cursor-pointer ${
+                              active
+                                ? 'border-white/50 bg-white text-black'
+                                : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/15 hover:text-white'
+                            }`}
+                          >
+                            {spot.label}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                  <div className="flex flex-wrap gap-1">
-                    {QASHQAI_ENGINE_HOTSPOTS.map((spot) => {
-                      const active = spot.id === selectedSpot.id;
-                      return (
-                        <button
-                          key={spot.id}
-                          type="button"
-                          onClick={() => onSelectEngineHotspot?.(spot.id)}
-                          className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold transition cursor-pointer ${
-                            active
-                              ? 'border-white/50 bg-white text-black'
-                              : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/15 hover:text-white'
-                          }`}
-                        >
-                          {spot.label}
-                        </button>
-                      );
-                    })}
-                  </div>
-                  <div className="rounded-xl border border-white/10 bg-black/50 p-2.5">
-                    <div className="text-xs font-bold text-white">{selectedSpot.label}</div>
-                    <div className="mt-0.5 text-[11px] text-zinc-400">{selectedSpot.summary}</div>
-                    <div className="mt-2 flex flex-col gap-1.5">
+                  <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-2.5 md:col-span-7">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="text-xs font-bold text-white">{selectedSpot.label}</span>
+                      <span className="truncate text-[10px] text-zinc-400">
+                        {selectedSpot.summary}
+                      </span>
+                    </div>
+                    <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-3 gap-1.5">
                       {selectedSpot.buttons.map((btn) => (
                         <div
                           key={btn.name}
-                          className="flex items-start justify-between gap-2 border-t border-white/5 pt-1.5 text-[11px]"
+                          className="rounded-xl border border-white/10 bg-black/40 px-2.5 py-1.5 text-[10px]"
                         >
-                          <span className="shrink-0 font-semibold text-amber-300">{btn.name}</span>
-                          <span className="text-right text-zinc-300">{btn.action}</span>
+                          <div className="font-semibold text-amber-300">{btn.name}</div>
+                          <div className="mt-0.5 text-zinc-300 leading-snug">{btn.action}</div>
                         </div>
                       ))}
                     </div>
