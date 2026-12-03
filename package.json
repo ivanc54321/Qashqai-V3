@@ -1,7 +1,7 @@
 {
   "name": "car-dashboard",
   "private": true,
-  "version": "3.1.1",
+  "version": "3.1.2",
   "description": "Nissan Qashqai J10 Digital Car Dashboard",
   "author": "ivanc54321",
   "main": "electron/main.cjs",

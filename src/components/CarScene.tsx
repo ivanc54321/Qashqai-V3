@@ -227,12 +227,12 @@ function createUKPlateTexture(text: string, variant: 'front' | 'rear'): THREE.Ca
   ctx.lineWidth = 10;
   ctx.strokeRect(14, top + 8, size - 28, height - 16);
 
-  // Authentic UK bold condensed Charles Wright-style plate lettering (~70% of plate height)
+  // Authentic UK bold condensed Charles Wright-style plate lettering with safe horizontal padding
   ctx.fillStyle = '#09090b';
-  ctx.font = '900 225px "Arial Narrow", "Impact", "Helvetica Neue", sans-serif';
+  ctx.font = '900 176px "Arial Narrow", "Impact", "Helvetica Neue", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, size / 2, centerY + 10);
+  ctx.fillText(text, size / 2, centerY + 8, size - 140);
 
   // Tiny subtle BS AU 145e mark in bottom-right corner for realism
   ctx.fillStyle = 'rgba(9, 9, 11, 0.45)';
