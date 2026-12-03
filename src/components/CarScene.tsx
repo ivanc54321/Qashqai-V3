@@ -15,6 +15,7 @@ export type CameraPreset =
   | 'overview'
   | 'navigation'
   | 'media'
+  | 'interior'
   | 'lights'
   | 'doors'
   | 'trunk';
@@ -51,6 +52,12 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraPresetConfig> = {
     target: [0.05, 0.82, 0.15],
     autoRotate: false,
     label: 'Media Close-Up',
+  },
+  interior: {
+    position: [0.34, 1.02, -0.48],
+    target: [0.34, 0.98, 1.28],
+    autoRotate: false,
+    label: 'Interior',
   },
   lights: {
     position: [1.3, 0.88, 4.05],
@@ -396,6 +403,14 @@ export const CarScene: React.FC<CarSceneProps> = ({
 
   const isUserOrbited = orbitedTrigger === presetTrigger;
 
+  const setOrbitLimits = (presetKey: CameraPreset, controls: OrbitControls) => {
+    const isInterior = presetKey === 'interior';
+    controls.minDistance = isInterior ? 0.15 : 2.2;
+    controls.maxDistance = isInterior ? 3.8 : 18;
+    controls.maxPolarAngle = isInterior ? Math.PI - 0.12 : Math.PI / 2 - 0.025;
+    controls.minPolarAngle = 0.12;
+  };
+
   const triggerGlideToPreset = (presetKey: CameraPreset) => {
     const cam = cameraRef.current;
     const ctrls = controlsRef.current;
@@ -412,6 +427,7 @@ export const CarScene: React.FC<CarSceneProps> = ({
       toTarget: new THREE.Vector3(...cfg.target),
       endAutoRotate: cfg.autoRotate,
     };
+
     setOrbitedTrigger(-1);
   };
 
@@ -438,6 +454,7 @@ export const CarScene: React.FC<CarSceneProps> = ({
     const ctrls = controlsRef.current;
     if (!cam || !ctrls) return;
     const cfg = CAMERA_PRESETS[cameraPreset];
+    if (cameraPreset === 'interior') setOrbitLimits(cameraPreset, ctrls);
     ctrls.autoRotate = false;
     transitionRef.current = {
       active: true,
@@ -1010,6 +1027,7 @@ export const CarScene: React.FC<CarSceneProps> = ({
         controls.target.lerpVectors(tr.fromTarget, tr.toTarget, ease);
         if (p >= 1) {
           tr.active = false;
+          setOrbitLimits(presetRef.current, controls);
           controls.autoRotate = tr.endAutoRotate;
         }
       }

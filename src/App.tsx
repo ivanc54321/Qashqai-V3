@@ -6,6 +6,7 @@ import {
   DoorOpen,
   PackageOpen,
   Car,
+  Gauge,
   Navigation,
   Radio,
   Volume2,
@@ -354,7 +355,8 @@ export function App() {
 
   const activeCameraLimit = nearestCamera?.camera.maxspeed ?? 30;
   const isOverSpeed = gear === 'D' && displayedSpeed > activeCameraLimit;
-  const showLaneLines = gear === 'D' || activeTab === 'navigation';
+  const showLaneLines =
+    activeTab !== 'interior' && (gear === 'D' || activeTab === 'navigation');
 
   return (
     <div className="relative h-screen w-screen overflow-hidden bg-black font-sans select-none">
@@ -859,6 +861,19 @@ export function App() {
             {cabinCamActive && (
               <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-red-500 animate-pulse" />
             )}
+          </button>
+          <button
+            type="button"
+            onClick={() => handleSelectTab('interior')}
+            className={`flex ${layoutMode === 'vertical-mobile' ? 'h-8 w-8' : 'h-9 w-9'} items-center justify-center rounded-xl transition cursor-pointer ${
+              activeTab === 'interior' && !menuCollapsed
+                ? 'bg-white text-black'
+                : 'text-zinc-400 hover:bg-white/10 hover:text-white'
+            }`}
+            title="Interior view"
+            aria-label="Dock Interior"
+          >
+            <Gauge className="h-4 w-4" />
           </button>
 
           {/* Voice AI Assistant Mic Button */}

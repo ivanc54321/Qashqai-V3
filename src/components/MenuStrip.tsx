@@ -60,7 +60,7 @@ import {
 import type { SpeedCamera } from '../utils/speedCameras';
 import { loadMediaRecords, saveMediaRecords, deleteMediaRecord } from '../utils/mediaStore';
 
-export type TabKey = 'overview' | 'navigation' | 'media' | 'camera' | 'about';
+export type TabKey = 'overview' | 'navigation' | 'media' | 'interior' | 'camera' | 'about';
 export type MediaMode = 'radio' | 'spotify' | 'youtube' | 'music' | 'videos';
 
 interface MenuStripProps {
@@ -641,6 +641,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
               { key: 'overview', label: 'Overview', Icon: Car },
               { key: 'navigation', label: 'Navigation', Icon: Navigation },
               { key: 'media', label: 'Media', Icon: Radio },
+              { key: 'interior', label: 'Interior', Icon: Gauge },
               { key: 'camera', label: 'Cabin Cam', Icon: Camera },
             ] as const
           ).map(({ key, label, Icon }) => {
@@ -740,6 +741,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                 { key: 'overview', label: isCompact ? 'Car' : 'Overview' },
                 { key: 'navigation', label: isCompact ? 'Nav' : 'Navigation' },
                 { key: 'media', label: 'Media' },
+                { key: 'interior', label: 'Interior' },
                 { key: 'camera', label: isCompact ? 'Cam' : 'Cabin Cam' },
               ] as { key: TabKey; label: string }[]
             ).map((tab) => {
@@ -1737,7 +1739,17 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
           </div>
         )}
 
-        {/* Tab 4: Tablet Front Camera (Cabin Cam) — always mounted for background vision & loop recording */}
+        {activeTab === 'interior' && (
+          <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-black/55 px-4 py-3 backdrop-blur-xl">
+            <Gauge className="h-5 w-5 shrink-0 text-zinc-200" />
+            <div className="min-w-0">
+              <h2 className="text-sm font-semibold text-white">Interior view</h2>
+              <p className="text-xs text-zinc-400">Driver’s seat • Drag to look around</p>
+            </div>
+          </div>
+        )}
+
+        {/* Tab 5: Tablet Front Camera (Cabin Cam) — always mounted for background vision & loop recording */}
         <CabinCamPanel
           visible={activeTab === 'camera'}
           gear={gear}
