@@ -56,6 +56,7 @@ import {
   DEFAULT_MAINTENANCE_ITEMS,
   QASHQAI_GLOVEBOX_SPECS,
   QASHQAI_DASHBOARD_HOTSPOTS,
+  QASHQAI_ENGINE_HOTSPOTS,
   type RadioStation,
   type StationCategory,
   type MaintenanceItem,
@@ -63,7 +64,7 @@ import {
 import type { SpeedCamera } from '../utils/speedCameras';
 import { loadMediaRecords, saveMediaRecords, deleteMediaRecord } from '../utils/mediaStore';
 
-export type TabKey = 'overview' | 'carInfo' | 'navigation' | 'media' | 'interior' | 'camera' | 'about';
+export type TabKey = 'overview' | 'carInfo' | 'navigation' | 'media' | 'interior' | 'engine' | 'camera' | 'about';
 export type MediaMode = 'radio' | 'ytmusic' | 'spotify' | 'youtube' | 'music' | 'videos';
 
 interface MenuStripProps {
@@ -97,6 +98,8 @@ interface MenuStripProps {
   onSelectInteriorBg?: (url: string) => void;
   activeDashHotspotId?: string;
   onSelectDashHotspot?: (id: string) => void;
+  activeEngineHotspotId?: string;
+  onSelectEngineHotspot?: (id: string) => void;
   onCabinCamActiveChange: (active: boolean) => void;
   onCabinGesture: (gesture: DetectedGesture) => void;
   onAutoNightDim: (dim: boolean) => void;
@@ -152,6 +155,8 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
   onSelectInteriorBg,
   activeDashHotspotId,
   onSelectDashHotspot,
+  activeEngineHotspotId,
+  onSelectEngineHotspot,
   onCabinCamActiveChange,
   onCabinGesture,
   onAutoNightDim,
@@ -742,6 +747,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
               { key: 'navigation', label: 'Navigation', Icon: Navigation },
               { key: 'media', label: 'Media', Icon: Radio },
               { key: 'interior', label: 'Interior', Icon: Gauge },
+              { key: 'engine', label: 'Engine', Icon: Wrench },
               { key: 'camera', label: 'Cabin Cam', Icon: Camera },
             ] as const
           ).map(({ key, label, Icon }) => {
@@ -845,6 +851,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                 { key: 'navigation', label: isCompact ? 'Nav' : 'Navigation' },
                 { key: 'media', label: 'Media' },
                 { key: 'interior', label: 'Interior' },
+                { key: 'engine', label: 'Engine' },
                 { key: 'camera', label: isCompact ? 'Cam' : 'Cabin Cam' },
               ] as { key: TabKey; label: string }[]
             ).map((tab) => {
@@ -2275,6 +2282,71 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                 />
               ))}
             </div>
+          </div>
+        )}
+
+        {activeTab === 'engine' && (
+          <div className="flex flex-col gap-2.5 rounded-2xl border border-white/10 bg-black/70 p-3.5 backdrop-blur-xl shadow-xl">
+            <div className="flex items-center gap-3">
+              <Wrench className="h-5 w-5 shrink-0 text-amber-400" />
+              <div className="min-w-0 flex-1">
+                <h2 className="text-sm font-semibold text-white">Engine view</h2>
+                <p className="text-xs text-zinc-400">2012 Qashqai J10 • 1.5 dCi (K9K)</p>
+              </div>
+              <span className="rounded-lg border border-amber-400/25 bg-amber-500/15 px-2 py-0.5 text-[10px] font-semibold text-amber-300">
+                110 PS Diesel
+              </span>
+            </div>
+
+            {(() => {
+              const selectedSpot =
+                QASHQAI_ENGINE_HOTSPOTS.find((s) => s.id === activeEngineHotspotId) ??
+                QASHQAI_ENGINE_HOTSPOTS[0];
+              return (
+                <div className="flex flex-col gap-2 rounded-2xl border border-white/10 bg-white/[0.03] p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-300">
+                      Engine Bay & Fluid Guide
+                    </span>
+                    <span className="text-[10px] text-zinc-500">Tap pin or component</span>
+                  </div>
+                  <div className="flex flex-wrap gap-1">
+                    {QASHQAI_ENGINE_HOTSPOTS.map((spot) => {
+                      const active = spot.id === selectedSpot.id;
+                      return (
+                        <button
+                          key={spot.id}
+                          type="button"
+                          onClick={() => onSelectEngineHotspot?.(spot.id)}
+                          className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold transition cursor-pointer ${
+                            active
+                              ? 'border-white/50 bg-white text-black'
+                              : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/15 hover:text-white'
+                          }`}
+                        >
+                          {spot.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div className="rounded-xl border border-white/10 bg-black/50 p-2.5">
+                    <div className="text-xs font-bold text-white">{selectedSpot.label}</div>
+                    <div className="mt-0.5 text-[11px] text-zinc-400">{selectedSpot.summary}</div>
+                    <div className="mt-2 flex flex-col gap-1.5">
+                      {selectedSpot.buttons.map((btn) => (
+                        <div
+                          key={btn.name}
+                          className="flex items-start justify-between gap-2 border-t border-white/5 pt-1.5 text-[11px]"
+                        >
+                          <span className="shrink-0 font-semibold text-amber-300">{btn.name}</span>
+                          <span className="text-right text-zinc-300">{btn.action}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
           </div>
         )}
 

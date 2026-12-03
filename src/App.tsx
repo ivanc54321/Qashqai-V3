@@ -20,6 +20,7 @@ import {
   Coffee,
   Hand,
   Info,
+  Wrench,
 } from 'lucide-react';
 import { CarScene, type CarHotspotState, type CameraPreset, type LayoutMode } from './components/CarScene';
 import { MenuStrip, type TabKey, type MediaMode } from './components/MenuStrip';
@@ -34,7 +35,7 @@ import {
   playSpeedCameraChime,
   type SpeedCamera,
 } from './utils/speedCameras';
-import { QASHQAI_DASHBOARD_HOTSPOTS } from './data/qashqaiData';
+import { QASHQAI_DASHBOARD_HOTSPOTS, QASHQAI_ENGINE_HOTSPOTS } from './data/qashqaiData';
 
 type Gear = 'P' | 'R' | 'N' | 'D';
 type DriveMode = 'Eco' | 'Comfort' | 'Sport';
@@ -64,6 +65,8 @@ function detectLayoutMode(): LayoutMode {
 
 const MAIN_INTERIOR_BG =
   'https://parkers-images.bauersecure.com/wp-images/3183/main-interior/930x620/nmgb_431_09.jpg';
+
+const MAIN_ENGINE_BG = 'images/qashqai-engine-bay.jpg';
 
 const FULL_VISUALIZER_BARS = [
   42, 74, 58, 92, 48, 84, 66, 98, 54, 78, 62, 88, 44, 72, 95, 60, 82, 50,
@@ -140,6 +143,9 @@ export function App() {
   const [interiorBgUrl, setInteriorBgUrl] = useState<string>(MAIN_INTERIOR_BG);
   const [activeDashHotspotId, setActiveDashHotspotId] = useState<string>(
     QASHQAI_DASHBOARD_HOTSPOTS[0].id
+  );
+  const [activeEngineHotspotId, setActiveEngineHotspotId] = useState<string>(
+    QASHQAI_ENGINE_HOTSPOTS[0].id
   );
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('overview');
   const [presetTrigger, setPresetTrigger] = useState<number>(1);
@@ -368,7 +374,9 @@ export function App() {
     (tab: TabKey) => {
       setActiveTab(tab);
       if (menuCollapsed) setMenuCollapsed(false);
-      handleSelectCameraPreset(tab === 'camera' || tab === 'about' ? 'overview' : tab);
+      handleSelectCameraPreset(
+        tab === 'camera' || tab === 'about' || tab === 'engine' ? 'overview' : tab
+      );
     },
     [menuCollapsed, handleSelectCameraPreset]
   );
@@ -500,6 +508,45 @@ export function App() {
                     </button>
                   );
                 })}
+            </div>
+          )}
+          {activeTab === 'engine' && !showMobileLanding && (
+            <div className="pointer-events-none absolute inset-0 z-10 bg-black">
+              <img
+                src={MAIN_ENGINE_BG}
+                alt="Nissan Qashqai J10 1.5 dCi Engine Bay"
+                className="h-full w-full object-cover object-center"
+              />
+              <div
+                className="absolute inset-0"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(0,0,0,0.45) 0%, rgba(0,0,0,0.12) 35%, rgba(0,0,0,0.2) 72%, rgba(0,0,0,0.65) 100%)',
+                }}
+              />
+              {QASHQAI_ENGINE_HOTSPOTS.map((spot) => {
+                const isSelected = activeEngineHotspotId === spot.id;
+                return (
+                  <button
+                    key={spot.id}
+                    type="button"
+                    onClick={() => {
+                      setActiveEngineHotspotId(spot.id);
+                      if (menuCollapsed) setMenuCollapsed(false);
+                    }}
+                    style={{ left: `${spot.xPct}%`, top: `${spot.yPct}%` }}
+                    className={`pointer-events-auto absolute -translate-x-1/2 -translate-y-1/2 flex h-7 w-7 items-center justify-center rounded-full border transition cursor-pointer ${
+                      isSelected
+                        ? 'scale-110 border-white bg-white text-black shadow-[0_0_16px_rgba(255,255,255,0.85)]'
+                        : 'border-white/70 bg-black/70 text-white hover:scale-110 hover:bg-white hover:text-black'
+                    }`}
+                    title={spot.label}
+                    aria-label={`Inspect ${spot.label}`}
+                  >
+                    <span className="text-[11px] font-bold">i</span>
+                  </button>
+                );
+              })}
             </div>
           )}
         </section>
@@ -682,6 +729,8 @@ export function App() {
               onSelectInteriorBg={setInteriorBgUrl}
               activeDashHotspotId={activeDashHotspotId}
               onSelectDashHotspot={setActiveDashHotspotId}
+              activeEngineHotspotId={activeEngineHotspotId}
+              onSelectEngineHotspot={setActiveEngineHotspotId}
               onCabinCamActiveChange={setCabinCamActive}
               onCabinGesture={handleCabinGesture}
               onAutoNightDim={setNightDim}
@@ -1012,6 +1061,16 @@ export function App() {
             onClick={() => handleSelectTab('interior')}
           >
             <Gauge className="h-4 w-4 shrink-0" />
+          </DockExpandButton>
+          <DockExpandButton
+            label="Engine"
+            ariaLabel="Dock Engine"
+            title="Engine view"
+            active={activeTab === 'engine' && !menuCollapsed}
+            compact={layoutMode === 'vertical-mobile'}
+            onClick={() => handleSelectTab('engine')}
+          >
+            <Wrench className="h-4 w-4 shrink-0" />
           </DockExpandButton>
 
           <DockExpandButton

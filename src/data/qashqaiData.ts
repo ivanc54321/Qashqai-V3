@@ -403,6 +403,77 @@ export const QASHQAI_DASHBOARD_HOTSPOTS: DashboardHotspot[] = [
   },
 ];
 
+export const QASHQAI_ENGINE_HOTSPOTS: DashboardHotspot[] = [
+  {
+    id: 'k9k-block',
+    label: '1.5 dCi (K9K) Engine',
+    xPct: 41,
+    yPct: 37,
+    summary: '1,461 cc 4-cylinder common-rail turbo diesel (110 PS / 240 Nm).',
+    buttons: [
+      { name: 'Common-Rail Injectors', action: 'Piezo high-pressure diesel injection under acoustic cover' },
+      { name: 'Timing Belt Interval', action: 'Replace every 5 years or 72,000 miles with water pump' },
+      { name: 'DPF & EGR System', action: 'Passive regeneration at motorway speeds (2,000+ RPM)' },
+    ],
+  },
+  {
+    id: 'oil-filler',
+    label: 'Yellow Oil Filler & Dipstick',
+    xPct: 43,
+    yPct: 46,
+    summary: 'Engine oil check & top-up points (4.4 L capacity).',
+    buttons: [
+      { name: 'Oil Spec', action: '5W-30 Low-SAPS (ACEA C4 / Renault RN0720) for DPF' },
+      { name: 'Dipstick Check', action: 'Pull on level ground 5 mins after warm shutdown' },
+    ],
+  },
+  {
+    id: 'coolant-tank',
+    label: 'Coolant Expansion Tank',
+    xPct: 11,
+    yPct: 45,
+    summary: 'Pressurised coolant reservoir (check only when cold).',
+    buttons: [
+      { name: 'Coolant Spec', action: 'Nissan L248 / Type D premix (50/50 ethylene glycol)' },
+      { name: 'Level Marks', action: 'Keep between MIN and MAX when engine is cold' },
+    ],
+  },
+  {
+    id: 'battery-fuse',
+    label: '12V Battery & Fuse Box',
+    xPct: 71,
+    yPct: 45,
+    summary: '12V starting battery and primary engine bay relay/fuse box.',
+    buttons: [
+      { name: 'Battery Spec', action: '12V 70Ah / 640CCA (EFB if Stop/Start equipped)' },
+      { name: 'Jump-Start Points', action: 'Connect red to + terminal, black to chassis earth' },
+      { name: 'IPDM / Fuse Box', action: 'Houses glow-plug relay, fan, and headlight fuses' },
+    ],
+  },
+  {
+    id: 'airbox-maf',
+    label: 'Air Intake & Filter Box',
+    xPct: 68,
+    yPct: 60,
+    summary: 'Intake air duct, filter housing, and Mass Airflow (MAF) sensor.',
+    buttons: [
+      { name: 'Air Filter', action: 'Replace every 20,000 miles or 12 months' },
+      { name: 'MAF Sensor', action: 'Measures intake air mass for clean DPF combustion' },
+    ],
+  },
+  {
+    id: 'washer-brake',
+    label: 'Washer & Brake Fluid',
+    xPct: 17,
+    yPct: 57,
+    summary: 'Front screenwash filler neck and DOT 4 brake fluid reservoir.',
+    buttons: [
+      { name: 'Screenwash', action: 'White cap filler neck on front-left (use winter mix)' },
+      { name: 'Brake Fluid', action: 'DOT 4 LV (top-left firewall) — flush every 24 months' },
+    ],
+  },
+];
+
 export interface NavDestination {
   name: string;
   address: string;
