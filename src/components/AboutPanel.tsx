@@ -25,28 +25,28 @@ export const AboutPanel: React.FC<AboutPanelProps> = ({ isCompact = false }) => 
 
         <div className="flex items-start justify-between gap-3 flex-wrap">
           <div className="flex items-center gap-3.5">
-            {/* VIAN VISION Geometric Monogram */}
+            {/* VIAN NETWORK Geometric Monogram */}
             <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-sky-400/35 bg-gradient-to-br from-sky-500/25 via-blue-600/20 to-black shadow-lg">
-              <span className="text-base font-black tracking-tighter text-white">VV</span>
+              <span className="text-base font-black tracking-tighter text-white">VN</span>
             </div>
             <div>
               <div className="flex items-center gap-2">
                 <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-sky-400">
-                  VIAN VISION
+                  VIAN NETWORK
                 </span>
                 <span className="rounded-full border border-white/15 bg-white/[0.06] px-2 py-0.5 text-[9px] font-semibold text-zinc-300">
-                  v2.0
+                  v3.1.6
                 </span>
               </div>
               <h2 className={`${isCompact ? 'text-xl' : 'text-2xl'} font-bold tracking-tight text-white leading-tight mt-0.5`}>
-                DriveSmart
+                About DriveSmart
               </h2>
             </div>
           </div>
 
           <div className="inline-flex items-center gap-1.5 rounded-full border border-sky-400/30 bg-sky-500/10 px-3 py-1 text-[11px] font-semibold text-sky-200">
             <Sparkles className="h-3.5 w-3.5 text-sky-400" />
-            <span>Founded by Ivan Clague</span>
+            <span>Ivan Clague · Software Developer</span>
           </div>
         </div>
 
@@ -63,8 +63,8 @@ export const AboutPanel: React.FC<AboutPanelProps> = ({ isCompact = false }) => 
           <div className="flex items-center gap-2 text-zinc-300">
             <ShieldCheck className="h-4 w-4 text-emerald-400 shrink-0" />
             <span>
-              Created by <strong className="text-white">VIAN VISION</strong> — Founded by{' '}
-              <strong className="text-white">Ivan Clague</strong>
+              Created by software developer <strong className="text-white">Ivan Clague</strong> in
+              association with <strong className="text-white">Vian Network</strong>.
             </span>
           </div>
           <span className="rounded bg-[#facc15] px-1.5 py-0.5 text-[10px] font-black tracking-wider text-zinc-950">

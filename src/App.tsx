@@ -920,6 +920,7 @@ export function App() {
           onToggleAssistant={() => setAssistantOpen((o) => !o)}
           theme={theme}
           onToggleTheme={handleToggleTheme}
+          onSelectTheme={setTheme}
           layoutMode={layoutMode}
         >
           {!menuCollapsed ? menuStripNode : null}
@@ -1261,6 +1262,21 @@ export function App() {
               >
                 <Wrench className="h-3.5 w-3.5" />
                 <span>Engine</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleSelectTab('about');
+                  setClassicDrawerOpen(false);
+                }}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                  activeTab === 'about' && !menuCollapsed
+                    ? 'border-sky-400/50 bg-sky-500/20 text-sky-200'
+                    : 'border-white/10 bg-white/[0.05] text-zinc-200 hover:bg-white/10'
+                }`}
+              >
+                <Info className="h-3.5 w-3.5" />
+                <span>About Us</span>
               </button>
 
               {/* Mini Player & Volume inside Drawer */}

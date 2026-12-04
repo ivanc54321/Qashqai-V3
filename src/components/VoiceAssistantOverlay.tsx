@@ -102,9 +102,9 @@ export const VoiceAssistantOverlay: React.FC<VoiceAssistantOverlayProps> = ({
   const [keySavedToast, setKeySavedToast] = useState(false);
   const [wakeWordEnabled, setWakeWordEnabled] = useState(() => {
     try {
-      return window.localStorage.getItem(WAKE_WORD_STORAGE) === 'true';
+      return window.localStorage.getItem(WAKE_WORD_STORAGE) !== 'false';
     } catch {
-      return false;
+      return true;
     }
   });
   const [micError, setMicError] = useState<string | null>(null);
@@ -304,9 +304,9 @@ export const VoiceAssistantOverlay: React.FC<VoiceAssistantOverlayProps> = ({
         rec.onresult = (event) => {
           for (let i = event.resultIndex; i < event.results.length; i += 1) {
             const heard = (event.results[i][0]?.transcript ?? '').trim();
-            if (/\b(hey|ok|okay)\s+(qashqai|cash cow)\b/i.test(heard)) {
+            if (/\b(hey|ok|okay)\s+(qashqai|qashkai|kashkai|cash\s*cow|cash\s*guy)\b/i.test(heard)) {
               const remainder = heard
-                .replace(/^.*?\b(?:hey|ok|okay)\s+(?:qashqai|cash cow)\b[,!\s]*/i, '')
+                .replace(/^.*?\b(?:hey|ok|okay)\s+(?:qashqai|qashkai|kashkai|cash\s*cow|cash\s*guy)\b[,!\s]*/i, '')
                 .trim();
               rec.abort();
               onOpenChange(true);
@@ -389,13 +389,13 @@ export const VoiceAssistantOverlay: React.FC<VoiceAssistantOverlayProps> = ({
     <div
       className={`fixed inset-x-0 ${bottomOffset} z-50 flex justify-center px-3 pointer-events-none`}
     >
-      <div className="pointer-events-auto relative w-full max-w-xl overflow-hidden rounded-3xl border border-white/15 bg-zinc-950/92 shadow-[0_18px_60px_rgba(0,0,0,0.85)] backdrop-blur-2xl">
-        {/* Google Assistant-style 4-color glowing top bar */}
+      <div className="pointer-events-auto relative w-full max-w-xl overflow-hidden rounded-2xl obsidian-card-gold shadow-[0_22px_64px_rgba(0,0,0,0.9)]">
+        {/* Subtle Champagne-Gold Top Hairline */}
         <div
-          className={`h-1 w-full bg-gradient-to-r from-blue-500 via-red-500 via-amber-400 to-emerald-400 transition-opacity duration-300 ${
+          className={`h-[2px] w-full bg-gradient-to-r from-transparent via-[#d4b483] to-transparent transition-opacity duration-300 ${
             status === 'listening' || status === 'thinking'
               ? 'opacity-100 animate-pulse'
-              : 'opacity-70'
+              : 'opacity-55'
           }`}
         />
 
@@ -408,18 +408,18 @@ export const VoiceAssistantOverlay: React.FC<VoiceAssistantOverlayProps> = ({
                 onClick={() =>
                   status === 'listening' ? stopActiveListening() : startActiveListening()
                 }
-                className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition cursor-pointer ${
+                className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border transition cursor-pointer ${
                   status === 'listening'
-                    ? 'bg-blue-500 text-white shadow-[0_0_20px_rgba(59,130,246,0.75)]'
+                    ? 'border-[#d4b483]/70 bg-[#d4b483]/20 text-[#f0d9b5] shadow-[0_0_20px_rgba(212,180,131,0.35)]'
                     : status === 'speaking'
-                      ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/40'
-                      : 'bg-white/10 text-white hover:bg-white/20'
+                      ? 'border-[#d4b483]/40 bg-white/[0.05] text-[#e6cc9f]'
+                      : 'border-white/10 bg-white/[0.04] text-[#e5e2dc] hover:bg-white/10'
                 }`}
                 title={status === 'listening' ? 'Stop listening' : 'Tap to speak'}
                 aria-label={status === 'listening' ? 'Stop listening' : 'Tap to speak'}
               >
                 {status === 'listening' && (
-                  <span className="absolute inset-0 rounded-full bg-blue-400/40 animate-ping" />
+                  <span className="absolute inset-0 rounded-xl bg-[#d4b483]/20 animate-ping" />
                 )}
                 {status === 'speaking' ? (
                   <Volume2 className="relative h-4 w-4" />
@@ -431,21 +431,23 @@ export const VoiceAssistantOverlay: React.FC<VoiceAssistantOverlayProps> = ({
               </button>
 
               <div className="min-w-0">
-                <div className="flex items-center gap-1.5">
-                  <Sparkles className="h-3.5 w-3.5 text-sky-400 shrink-0" />
-                  <span className="text-xs font-semibold text-white">Qashqai AI</span>
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-3.5 w-3.5 text-[#d4b483] shrink-0" />
+                  <span className="text-xs font-semibold tracking-wide text-[#f5f2ec]">
+                    Qashqai AI
+                  </span>
                   {actionBadge && (
-                    <span className="rounded-full bg-sky-500/20 border border-sky-400/30 px-2 py-0.5 text-[10px] font-semibold text-sky-300">
-                      {actionBadge}
+                    <span className="text-[10px] font-medium text-[#d4b483]">
+                      • {actionBadge}
                     </span>
                   )}
                   {replySource === 'gemini' && reply && (
-                    <span className="rounded-full bg-purple-500/20 border border-purple-400/30 px-1.5 py-0.5 text-[9px] font-semibold text-purple-300">
+                    <span className="text-[9px] font-medium uppercase tracking-wider text-[#9a958d]">
                       Gemini
                     </span>
                   )}
                 </div>
-                <p className="truncate text-[11px] text-zinc-400">
+                <p className="truncate text-[11px] text-[#9a958d]">
                   {status === 'listening'
                     ? transcript || 'Listening… say a command'
                     : status === 'thinking'
@@ -464,28 +466,28 @@ export const VoiceAssistantOverlay: React.FC<VoiceAssistantOverlayProps> = ({
                   onDuckAudio(false);
                   if (status === 'speaking') setStatus('idle');
                 }}
-                className={`flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold transition cursor-pointer ${
+                className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-medium transition cursor-pointer ${
                   status === 'speaking'
-                    ? 'border-red-400/50 bg-red-500/20 text-red-200 hover:bg-red-500/30'
-                    : 'border-white/10 bg-white/5 text-zinc-400 hover:text-white'
+                    ? 'text-red-300 hover:bg-red-500/15'
+                    : 'text-[#9a958d] hover:bg-white/[0.06] hover:text-white'
                 }`}
                 title="Stop AI Voice"
                 aria-label="Stop AI Voice"
               >
-                <VolumeX className="h-3 w-3" />
+                <VolumeX className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Stop Voice</span>
               </button>
               <button
                 type="button"
                 onClick={handleToggleWakeWord}
-                className={`flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold transition cursor-pointer ${
+                className={`flex items-center gap-1 rounded-lg px-2 py-1 text-[10px] font-medium transition cursor-pointer ${
                   wakeWordEnabled
-                    ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-300'
-                    : 'border-white/10 bg-white/5 text-zinc-400 hover:text-white'
+                    ? 'text-[#f0d9b5] bg-[#d4b483]/15'
+                    : 'text-[#9a958d] hover:bg-white/[0.06] hover:text-white'
                 }`}
                 title='Toggle hands-free "Hey Qashqai" wake word'
               >
-                <Radio className="h-3 w-3" />
+                <Radio className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">Hey Qashqai</span>
               </button>
               <button
@@ -494,10 +496,10 @@ export const VoiceAssistantOverlay: React.FC<VoiceAssistantOverlayProps> = ({
                   clearAutoClose();
                   setShowSettings((s) => !s);
                 }}
-                className={`flex h-7 w-7 items-center justify-center rounded-full border transition cursor-pointer ${
+                className={`flex h-7 w-7 items-center justify-center rounded-lg transition cursor-pointer ${
                   showSettings
-                    ? 'border-sky-400/40 bg-sky-500/15 text-sky-300'
-                    : 'border-white/10 bg-white/5 text-zinc-400 hover:text-white'
+                    ? 'bg-[#d4b483]/15 text-[#f0d9b5]'
+                    : 'text-[#9a958d] hover:bg-white/[0.06] hover:text-white'
                 }`}
                 title="AI Settings (Optional Gemini API Key)"
                 aria-label="Assistant Settings"
@@ -507,7 +509,7 @@ export const VoiceAssistantOverlay: React.FC<VoiceAssistantOverlayProps> = ({
               <button
                 type="button"
                 onClick={() => onOpenChange(false)}
-                className="flex h-7 w-7 items-center justify-center rounded-full border border-white/10 bg-white/5 text-zinc-400 hover:text-white transition cursor-pointer"
+                className="flex h-7 w-7 items-center justify-center rounded-lg text-[#9a958d] hover:bg-white/[0.06] hover:text-white transition cursor-pointer"
                 aria-label="Close Assistant"
               >
                 <X className="h-3.5 w-3.5" />
@@ -559,14 +561,14 @@ export const VoiceAssistantOverlay: React.FC<VoiceAssistantOverlayProps> = ({
             </form>
           )}
 
-          {/* Quick-Command Chips */}
-          <div className="mt-2.5 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          {/* Quick-Command Links (clean, no pill backgrounds) */}
+          <div className="mt-2.5 flex items-center gap-3 overflow-x-auto border-t border-white/[0.06] pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {QUICK_COMMANDS.map((cmd) => (
               <button
                 key={cmd}
                 type="button"
                 onClick={() => void executeQuery(cmd)}
-                className="shrink-0 rounded-full border border-white/10 bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-zinc-300 hover:bg-white/15 hover:text-white transition cursor-pointer"
+                className="shrink-0 text-[11px] font-medium text-[#b5afa5] hover:text-[#f0d9b5] transition cursor-pointer"
               >
                 {cmd}
               </button>
@@ -582,7 +584,7 @@ export const VoiceAssistantOverlay: React.FC<VoiceAssistantOverlayProps> = ({
               setTextInput('');
               void executeQuery(q);
             }}
-            className="mt-2 flex items-center gap-1.5 rounded-2xl border border-white/10 bg-white/[0.04] px-2.5 py-1"
+            className="mt-2 flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.03] px-2.5 py-1"
           >
             <input
               type="text"
@@ -590,11 +592,11 @@ export const VoiceAssistantOverlay: React.FC<VoiceAssistantOverlayProps> = ({
               onFocus={clearAutoClose}
               onChange={(e) => setTextInput(e.target.value)}
               placeholder='Type a command or ask anything (e.g. "Set temp to 20")...'
-              className="flex-1 bg-transparent py-1 text-xs text-white placeholder-zinc-500 outline-none"
+              className="flex-1 bg-transparent py-1 text-xs text-[#f5f2ec] placeholder-[#7c7770] outline-none"
             />
             <button
               type="submit"
-              className="flex h-7 w-7 items-center justify-center rounded-xl bg-sky-500 text-white hover:bg-sky-400 transition cursor-pointer"
+              className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#d4b483]/20 text-[#f0d9b5] hover:bg-[#d4b483]/35 transition cursor-pointer"
               aria-label="Send command"
             >
               <Send className="h-3.5 w-3.5" />

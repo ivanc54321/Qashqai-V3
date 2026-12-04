@@ -3,12 +3,13 @@ import {
   Bluetooth,
   Camera,
   Car,
-  ChevronUp,
+  CloudSun,
   Disc3,
   Gauge,
   Heart,
   Info,
   ListMusic,
+  Menu,
   Mic,
   Navigation,
   Palette,
@@ -30,7 +31,6 @@ import type { LayoutMode } from './CarScene';
 import type { TabKey } from './MenuStrip';
 import type { DashboardTheme } from '../types/theme';
 import {
-  MetallicAppsIcon,
   MetallicCarIcon,
   MetallicHomeIcon,
   MetallicMusicIcon,
@@ -59,6 +59,7 @@ export interface ObsidianLuxeCockpitProps {
   onToggleAssistant: () => void;
   theme: DashboardTheme;
   onToggleTheme: () => void;
+  onSelectTheme: (theme: DashboardTheme) => void;
   layoutMode: LayoutMode;
   children?: React.ReactNode;
 }
@@ -87,7 +88,8 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
   radioLive,
   assistantOpen,
   onToggleAssistant,
-  onToggleTheme,
+  theme,
+  onSelectTheme,
   layoutMode,
   children,
 }) => {
@@ -157,9 +159,47 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
     return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
   };
 
+  const [weather, setWeather] = useState<{ tempC: number; label: string }>({
+    tempC: 11,
+    label: 'Partly Cloudy',
+  });
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(
+      'https://api.open-meteo.com/v1/forecast?latitude=51.356&longitude=1.391&current=temperature_2m,weather_code'
+    )
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (cancelled || !data?.current) return;
+        const tempC = Math.round(Number(data.current.temperature_2m));
+        const code = Number(data.current.weather_code);
+        const label =
+          code === 0
+            ? 'Clear Sky'
+            : code <= 3
+              ? 'Partly Cloudy'
+              : code <= 48
+                ? 'Foggy'
+                : code <= 67
+                  ? 'Rain'
+                  : code <= 77
+                    ? 'Snow'
+                    : 'Showers';
+        if (!Number.isNaN(tempC)) {
+          setWeather({ tempC, label });
+        }
+      })
+      .catch(() => {
+        // Keep fallback weather
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   const greeting = useMemo(() => getGreeting(), []);
   const isBentoHome = menuCollapsed;
-  const isCompact = layoutMode !== 'horizontal-tablet';
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between">
@@ -195,48 +235,88 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectTab('carInfo')}
-                  className="relative flex flex-1 flex-col items-start justify-start overflow-hidden rounded-2xl obsidian-card p-3 text-left transition hover:brightness-110 cursor-pointer"
+                  className="relative flex flex-1 flex-col items-start justify-between overflow-hidden rounded-2xl obsidian-card p-3 text-left transition hover:brightness-110 cursor-pointer"
                 >
-                  <div className="relative z-10 text-xs sm:text-[13px] font-medium text-[#f1ede6]">
-                    More Services ›
+                  <div className="relative z-10">
+                    <div className="text-xs sm:text-[13px] font-medium text-[#f1ede6]">
+                      More Services ›
+                    </div>
+                    <div className="mt-0.5 text-[10px] text-[#7c7770]">
+                      Diagnostics &amp; MOT
+                    </div>
                   </div>
-                  <div className="relative z-10 mt-0.5 text-[10px] text-[#7c7770]">
-                    View more
+                  <div className="relative z-10 flex flex-col gap-0.5 text-[10px] text-[#b5afa5]">
+                    <span className="truncate">MOT • Oct 2026</span>
+                    <span className="truncate text-[#8d887f]">DPF &amp; Oil OK</span>
                   </div>
                   <ServicesGridMotif className="pointer-events-none absolute right-0 bottom-0 h-20 w-24 opacity-90" />
                 </button>
 
-                <button
-                  type="button"
+                <div
+                  role="button"
+                  tabIndex={0}
                   onClick={() => onSelectTab('camera')}
-                  className="relative flex flex-1 flex-col items-start justify-start overflow-hidden rounded-2xl obsidian-card p-3 text-left transition hover:brightness-110 cursor-pointer"
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      onSelectTab('camera');
+                    }
+                  }}
+                  className="relative flex flex-1 flex-col items-start justify-between overflow-hidden rounded-2xl obsidian-card p-3 text-left transition hover:brightness-110 cursor-pointer"
                 >
-                  <div className="relative z-10 flex items-center gap-1.5 text-xs sm:text-[13px] font-medium text-[#f1ede6]">
-                    <span>360° View ›</span>
-                    {cabinCamActive && (
-                      <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
-                    )}
+                  <div className="relative z-10">
+                    <div className="flex items-center gap-1.5 text-xs sm:text-[13px] font-medium text-[#f1ede6]">
+                      <span>360° View ›</span>
+                      {cabinCamActive && (
+                        <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
+                      )}
+                    </div>
+                    <div className="mt-0.5 text-[10px] text-[#7c7770]">
+                      Cabin &amp; Surround
+                    </div>
                   </div>
-                  <div className="relative z-10 mt-0.5 text-[10px] text-[#7c7770]">
-                    View more
+                  <div className="relative z-10 flex w-full flex-col gap-1.5">
+                    <div className="flex flex-col gap-0.5 text-[10px] text-[#b5afa5]">
+                      <span className="truncate">
+                        {cabinCamActive ? 'Dashcam REC' : 'Cam Standby'}
+                      </span>
+                      <span className="truncate text-[#8d887f]">Sentry Ready</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleAssistant();
+                      }}
+                      className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-2 py-1 text-[10px] font-semibold transition cursor-pointer ${
+                        assistantOpen
+                          ? 'border-[#d4b483]/60 bg-[#d4b483]/20 text-[#f0d9b5]'
+                          : 'border-white/10 bg-white/[0.06] text-[#e5e2dc] hover:bg-white/15'
+                      }`}
+                      aria-label="Toggle AI Assistant"
+                    >
+                      <Mic className="h-3 w-3 text-[#d4b483]" />
+                      <span>{assistantOpen ? 'Listening...' : 'AI Assistant'}</span>
+                    </button>
                   </div>
                   <SurroundLensMotif className="pointer-events-none absolute right-0 bottom-0 h-20 w-28 opacity-95" />
-                </button>
+                </div>
               </div>
 
               {/* Right Column (~42%): Pure Unobstructed 3D Qashqai Showcase (seamless, borderless) */}
               <div className="pointer-events-none col-span-8 sm:col-span-5 relative flex flex-col justify-between rounded-2xl bg-gradient-to-br from-transparent via-transparent to-black/45 p-3.5 sm:p-4">
-                {/* Top-Left Greeting & Plate */}
+                {/* Top-Left Greeting & Live Weather */}
                 <div className="relative z-10">
                   <div className="text-sm sm:text-base font-medium tracking-tight text-[#f5f2ec]">
                     {greeting}
                   </div>
                   <div className="mt-1.5 flex items-center gap-2">
-                    <span className="text-[11px] font-medium tracking-wide text-[#b5afa5]">
-                      WG62 HJC
+                    <CloudSun className="h-3.5 w-3.5 text-[#d4b483] shrink-0" />
+                    <span className="text-[11px] font-medium tracking-wide text-[#e5e2dc] tabular-nums">
+                      {weather.tempC}°C
                     </span>
-                    <span className="rounded-full bg-[#d4b483]/12 px-2 py-0.5 text-[9px] font-medium text-[#c9b086]">
-                      1.5 dCi
+                    <span className="text-[11px] font-medium text-[#c9b086]">
+                      {weather.label}
                     </span>
                   </div>
                 </div>
@@ -309,7 +389,7 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
       </div>
 
       {/* Bottom Stack: Toggleable Media Bar + Slide-Up Controls Drawer + Minimal Metallic Climate Dock */}
-      <div className="pointer-events-auto shrink-0 flex flex-col bg-black/95 shadow-[0_-18px_44px_rgba(0,0,0,0.92)]">
+      <div className="pointer-events-auto shrink-0 flex flex-col bg-black/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-18px_44px_rgba(0,0,0,0.92)]">
         {/* Music Player Bar — ONLY visible when Media button is pressed */}
         <div
           className={`overflow-hidden transition-all duration-300 ease-out ${
@@ -430,10 +510,11 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
         {/* Slide-Up Expandable Bottom Menu Drawer */}
         <div
           className={`overflow-hidden transition-all duration-300 ease-out ${
-            bottomDrawerOpen ? 'max-h-28 opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
+            bottomDrawerOpen ? 'max-h-44 opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
           }`}
         >
-          <div className="flex flex-wrap items-center justify-between gap-2 bg-[#0a0a0c] px-4 sm:px-6 py-2">
+          <div className="flex flex-col gap-2 bg-[#0a0a0c] px-4 sm:px-6 py-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
             {/* Classic Theme Elements: Interior, Engine, Overview, Car Info, Nav, Media, Cabin Cam */}
             <div className="flex items-center gap-1.5 flex-wrap">
               {(
@@ -445,6 +526,7 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
                   { key: 'navigation', label: 'Nav', Icon: Navigation },
                   { key: 'media', label: 'Media', Icon: Radio },
                   { key: 'camera', label: 'Cabin Cam', Icon: Camera },
+                  { key: 'about', label: 'About Us', Icon: Info },
                 ] as { key: TabKey; label: string; Icon: React.ComponentType<{ className?: string }> }[]
               ).map(({ key, label, Icon }) => {
                 const isActive = !isBentoHome && activeTab === key;
@@ -501,148 +583,172 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
                 )}
                 <span className="hidden md:inline">{voiceMuted ? 'Voice Off' : 'Stop Voice'}</span>
               </button>
-              <button
-                type="button"
-                onClick={onToggleTheme}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-[#d4b483]/15 px-2.5 py-1.5 text-[11px] font-medium text-[#f0d9b5] hover:bg-[#d4b483]/25 transition cursor-pointer"
-                aria-label="Switch UI Theme"
-              >
-                <Palette className="h-3.5 w-3.5" />
-                <span>Classic</span>
-              </button>
+            </div>
+            </div>
+
+            {/* Direct Theme Selector Row inside Burger Menu */}
+            <div className="flex items-center gap-1.5 border-t border-white/[0.06] pt-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              <span className="inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-[#8d887f] shrink-0 mr-1">
+                <Palette className="h-3 w-3 text-[#d4b483]" />
+                Theme:
+              </span>
+              {(
+                [
+                  { id: 'obsidian-luxe', label: 'Obsidian Luxe' },
+                  { id: 'classic', label: 'Classic' },
+                  { id: 'agama', label: 'AGAMA' },
+                  { id: 'volt', label: 'Volt' },
+                ] as const
+              ).map(({ id, label }) => {
+                const isSelected = theme === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => {
+                      onSelectTheme(id);
+                      setBottomDrawerOpen(false);
+                    }}
+                    className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
+                      isSelected
+                        ? 'bg-[#d4b483]/20 text-[#f0d9b5]'
+                        : 'bg-white/[0.04] text-[#b5afa5] hover:bg-white/[0.08] hover:text-white'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
 
-        {/* Bottom Climate & 5 Brushed-Metallic Icon Dock + Expand Button */}
+        {/* Bottom Climate (tablet/desktop) & 4 Brushed-Metallic Icon Dock + Burger Menu Button */}
         <footer
-          className={`flex items-center justify-between px-4 sm:px-8 ${
-            isCompact ? 'h-11' : 'h-12'
+          className={`relative z-20 flex items-center px-3 sm:px-8 ${
+            layoutMode === 'vertical-mobile' ? 'justify-center h-16' : 'justify-between h-14 sm:h-12'
           }`}
         >
-          {/* Driver Climate */}
-          <div className="flex items-center gap-0.5 shrink-0">
-            <button
-              type="button"
-              onClick={() => onChangeDriverTemp(Math.max(16, Number((driverTemp - 0.5).toFixed(1))))}
-              className="px-1 py-1 text-xs text-transparent hover:text-[#9a958d] transition cursor-pointer"
-              aria-label="Decrease driver temperature"
-              title="Decrease Driver Temp"
-            >
-              −
-            </button>
-            <span className="text-xs sm:text-sm font-normal tabular-nums text-[#e5e2dc]">
-              {driverTemp.toFixed(1)}
-              <span className="ml-0.5 text-[10px] text-[#9a958d]">°C</span>
-            </span>
-            <button
-              type="button"
-              onClick={() => onChangeDriverTemp(Math.min(28, Number((driverTemp + 0.5).toFixed(1))))}
-              className="px-1 py-1 text-xs text-transparent hover:text-[#9a958d] transition cursor-pointer"
-              aria-label="Increase driver temperature"
-              title="Increase Driver Temp"
-            >
-              +
-            </button>
-          </div>
+          {/* Driver Climate (hidden on vertical-mobile) */}
+          {layoutMode !== 'vertical-mobile' && (
+            <div className="flex items-center gap-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() => onChangeDriverTemp(Math.max(16, Number((driverTemp - 0.5).toFixed(1))))}
+                className="px-1 py-1 text-xs text-transparent hover:text-[#9a958d] transition cursor-pointer"
+                aria-label="Decrease driver temperature"
+                title="Decrease Driver Temp"
+              >
+                −
+              </button>
+              <span className="text-xs sm:text-sm font-normal tabular-nums text-[#e5e2dc]">
+                {driverTemp.toFixed(1)}
+                <span className="ml-0.5 text-[10px] text-[#9a958d]">°C</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => onChangeDriverTemp(Math.min(28, Number((driverTemp + 0.5).toFixed(1))))}
+                className="px-1 py-1 text-xs text-transparent hover:text-[#9a958d] transition cursor-pointer"
+                aria-label="Increase driver temperature"
+                title="Increase Driver Temp"
+              >
+                +
+              </button>
+            </div>
+          )}
 
-          {/* 5 Brushed-Metallic Icons + Sleek Expand Drawer Button */}
-          <div className="flex items-center justify-center gap-5 sm:gap-8 min-w-0">
+          {/* 4 Brushed-Metallic Icons + 3-Line Burger Menu Button */}
+          <div className="flex items-center justify-center gap-4 sm:gap-8 min-w-0">
             <button
               type="button"
               onClick={onReturnToBentoHome}
-              className="flex h-8 w-8 items-center justify-center transition cursor-pointer"
+              className="flex h-12 w-12 sm:h-8 sm:w-8 items-center justify-center rounded-xl transition active:scale-95 cursor-pointer"
               title="Cockpit Home"
               aria-label="Cockpit Home"
             >
-              <MetallicHomeIcon active={isBentoHome && !showMediaPlayer} />
+              <span className="scale-125 sm:scale-100">
+                <MetallicHomeIcon active={isBentoHome && !showMediaPlayer} />
+              </span>
             </button>
             <button
               type="button"
               onClick={() => onSelectTab('navigation')}
-              className="flex h-8 w-8 items-center justify-center transition cursor-pointer"
+              className="flex h-12 w-12 sm:h-8 sm:w-8 items-center justify-center rounded-xl transition active:scale-95 cursor-pointer"
               title="Navigation"
               aria-label="Navigation"
             >
-              <MetallicNavIcon active={!isBentoHome && activeTab === 'navigation'} />
+              <span className="scale-125 sm:scale-100">
+                <MetallicNavIcon active={!isBentoHome && activeTab === 'navigation'} />
+              </span>
             </button>
             <button
               type="button"
               onClick={() => setShowMediaPlayer((v) => !v)}
-              className="flex h-8 w-8 items-center justify-center transition cursor-pointer"
+              className="flex h-12 w-12 sm:h-8 sm:w-8 items-center justify-center rounded-xl transition active:scale-95 cursor-pointer"
               title="Toggle Music Player"
               aria-label="Media Player"
             >
-              <MetallicMusicIcon active={showMediaPlayer || (!isBentoHome && activeTab === 'media')} />
+              <span className="scale-125 sm:scale-100">
+                <MetallicMusicIcon active={showMediaPlayer || (!isBentoHome && activeTab === 'media')} />
+              </span>
             </button>
             <button
               type="button"
               onClick={() => onSelectTab('overview')}
-              className="flex h-8 w-8 items-center justify-center transition cursor-pointer"
+              className="flex h-12 w-12 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl transition active:scale-95 cursor-pointer"
               title="Vehicle Overview"
               aria-label="Vehicle Overview"
             >
-              <MetallicCarIcon active={!isBentoHome && activeTab === 'overview'} />
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectTab('interior')}
-              className="flex h-8 w-8 items-center justify-center transition cursor-pointer"
-              title="Interior & Engine Apps"
-              aria-label="Interior & Engine Apps"
-            >
-              <MetallicAppsIcon
-                active={!isBentoHome && (activeTab === 'interior' || activeTab === 'engine')}
-              />
+              <span className="scale-125 sm:scale-100">
+                <MetallicCarIcon active={!isBentoHome && activeTab === 'overview'} />
+              </span>
             </button>
             <button
               type="button"
               onClick={() => setBottomDrawerOpen((o) => !o)}
-              className={`flex h-7 w-7 items-center justify-center rounded-full transition cursor-pointer ${
+              className={`flex h-11 w-11 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full transition active:scale-95 cursor-pointer ${
                 bottomDrawerOpen
                   ? 'bg-[#d4b483]/20 text-[#f0d9b5]'
-                  : 'bg-white/[0.05] text-[#9a958d] hover:text-white'
+                  : 'bg-white/[0.06] text-[#9a958d] hover:text-white'
               }`}
-              title={bottomDrawerOpen ? 'Collapse Bottom Menu' : 'Expand Bottom Menu'}
-              aria-label={bottomDrawerOpen ? 'Collapse Bottom Menu' : 'Expand Bottom Menu'}
+              title={bottomDrawerOpen ? 'Close Bottom Menu' : 'Open Bottom Menu'}
+              aria-label={bottomDrawerOpen ? 'Close Bottom Menu' : 'Open Bottom Menu'}
             >
-              <ChevronUp
-                className={`h-3.5 w-3.5 transition-transform duration-300 ${
-                  bottomDrawerOpen ? 'rotate-180' : ''
-                }`}
-              />
+              <Menu className="h-5 w-5 sm:h-4 sm:w-4" />
             </button>
           </div>
 
-          {/* Passenger Climate */}
-          <div className="flex items-center gap-0.5 shrink-0">
-            <button
-              type="button"
-              onClick={() =>
-                onChangePassengerTemp(Math.max(16, Number((passengerTemp - 0.5).toFixed(1))))
-              }
-              className="px-1 py-1 text-xs text-transparent hover:text-[#9a958d] transition cursor-pointer"
-              aria-label="Decrease passenger temperature"
-              title="Decrease Passenger Temp"
-            >
-              −
-            </button>
-            <span className="text-xs sm:text-sm font-normal tabular-nums text-[#e5e2dc]">
-              {passengerTemp.toFixed(1)}
-              <span className="ml-0.5 text-[10px] text-[#9a958d]">°C</span>
-            </span>
-            <button
-              type="button"
-              onClick={() =>
-                onChangePassengerTemp(Math.min(28, Number((passengerTemp + 0.5).toFixed(1))))
-              }
-              className="px-1 py-1 text-xs text-transparent hover:text-[#9a958d] transition cursor-pointer"
-              aria-label="Increase passenger temperature"
-              title="Increase Passenger Temp"
-            >
-              +
-            </button>
-          </div>
+          {/* Passenger Climate (hidden on vertical-mobile) */}
+          {layoutMode !== 'vertical-mobile' && (
+            <div className="flex items-center gap-0.5 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  onChangePassengerTemp(Math.max(16, Number((passengerTemp - 0.5).toFixed(1))))
+                }
+                className="px-1 py-1 text-xs text-transparent hover:text-[#9a958d] transition cursor-pointer"
+                aria-label="Decrease passenger temperature"
+                title="Decrease Passenger Temp"
+              >
+                −
+              </button>
+              <span className="text-xs sm:text-sm font-normal tabular-nums text-[#e5e2dc]">
+                {passengerTemp.toFixed(1)}
+                <span className="ml-0.5 text-[10px] text-[#9a958d]">°C</span>
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  onChangePassengerTemp(Math.min(28, Number((passengerTemp + 0.5).toFixed(1))))
+                }
+                className="px-1 py-1 text-xs text-transparent hover:text-[#9a958d] transition cursor-pointer"
+                aria-label="Increase passenger temperature"
+                title="Increase Passenger Temp"
+              >
+                +
+              </button>
+            </div>
+          )}
         </footer>
       </div>
     </div>

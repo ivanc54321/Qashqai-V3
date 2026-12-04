@@ -2,6 +2,7 @@ import type { CarHotspotState } from '../components/CarScene';
 import type { TabKey } from '../components/MenuStrip';
 import type { SpeedCamera } from './speedCameras';
 import { RADIO_STATIONS } from '../data/qashqaiData';
+import { runLocalVehicleAi } from './localVehicleAi';
 
 export type AssistantGear = 'P' | 'R' | 'N' | 'D';
 export type AssistantDriveMode = 'Eco' | 'Comfort' | 'Sport';
@@ -489,7 +490,13 @@ export async function processVoiceCommand(
     return { reply: `It is ${now}.`, source: 'offline', actionBadge: now };
   }
 
-  // 10. Optional Gemini Cloud AI Fallback for open-ended questions
+  // 10. Local Offline Vehicle AI (diagnostics, K9K 1.5 dCi maintenance & specs — zero internet needed)
+  const localMatch = runLocalVehicleAi(cleaned, ctx);
+  if (localMatch) {
+    return localMatch;
+  }
+
+  // 11. Optional Gemini Cloud AI Fallback for open-ended questions
   const apiKey =
     typeof window !== 'undefined' ? window.localStorage.getItem(GEMINI_KEY_STORAGE)?.trim() : '';
   if (apiKey) {
