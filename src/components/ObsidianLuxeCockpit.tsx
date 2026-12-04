@@ -227,7 +227,11 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
             <div className="grid flex-1 min-h-0 grid-cols-12 gap-2.5 sm:gap-3">
               {/* Left Column (~42%): Dark Vector Navigation Map */}
               <div className="pointer-events-auto col-span-5 hidden sm:block min-h-0">
-                <ObsidianNavMap onOpenMap={() => onSelectTab('navigation')} />
+                <ObsidianNavMap
+                  onOpenMap={() => onSelectTab('navigation')}
+                  onOpenAiChat={onToggleAssistant}
+                  assistantOpen={assistantOpen}
+                />
               </div>
 
               {/* Center Column (~16%): Two Stacked Service Tiles */}
@@ -252,16 +256,9 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
                   <ServicesGridMotif className="pointer-events-none absolute right-0 bottom-0 h-20 w-24 opacity-90" />
                 </button>
 
-                <div
-                  role="button"
-                  tabIndex={0}
+                <button
+                  type="button"
                   onClick={() => onSelectTab('camera')}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      onSelectTab('camera');
-                    }
-                  }}
                   className="relative flex flex-1 flex-col items-start justify-between overflow-hidden rounded-2xl obsidian-card p-3 text-left transition hover:brightness-110 cursor-pointer"
                 >
                   <div className="relative z-10">
@@ -275,32 +272,14 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
                       Cabin &amp; Surround
                     </div>
                   </div>
-                  <div className="relative z-10 flex w-full flex-col gap-1.5">
-                    <div className="flex flex-col gap-0.5 text-[10px] text-[#b5afa5]">
-                      <span className="truncate">
-                        {cabinCamActive ? 'Dashcam REC' : 'Cam Standby'}
-                      </span>
-                      <span className="truncate text-[#8d887f]">Sentry Ready</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        onToggleAssistant();
-                      }}
-                      className={`inline-flex w-full items-center justify-center gap-1.5 rounded-xl border px-2 py-1 text-[10px] font-semibold transition cursor-pointer ${
-                        assistantOpen
-                          ? 'border-[#d4b483]/60 bg-[#d4b483]/20 text-[#f0d9b5]'
-                          : 'border-white/10 bg-white/[0.06] text-[#e5e2dc] hover:bg-white/15'
-                      }`}
-                      aria-label="Toggle AI Assistant"
-                    >
-                      <Mic className="h-3 w-3 text-[#d4b483]" />
-                      <span>{assistantOpen ? 'Listening...' : 'AI Assistant'}</span>
-                    </button>
+                  <div className="relative z-10 flex flex-col gap-0.5 text-[10px] text-[#b5afa5]">
+                    <span className="truncate">
+                      {cabinCamActive ? 'Dashcam REC' : 'Cam Standby'}
+                    </span>
+                    <span className="truncate text-[#8d887f]">Sentry Ready</span>
                   </div>
                   <SurroundLensMotif className="pointer-events-none absolute right-0 bottom-0 h-20 w-28 opacity-95" />
-                </div>
+                </button>
               </div>
 
               {/* Right Column (~42%): Pure Unobstructed 3D Qashqai Showcase (seamless, borderless) */}

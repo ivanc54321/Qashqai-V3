@@ -547,7 +547,7 @@ export const CarScene: React.FC<CarSceneProps> = ({
       return {
         position: [2.4, 1.35, 8.8],
         target: [0.0, 0.82, 0.0],
-        autoRotate: false,
+        autoRotate: true,
         label: 'Overview',
       };
     }
@@ -724,15 +724,35 @@ export const CarScene: React.FC<CarSceneProps> = ({
     controls.minPolarAngle = 0.12;
     controls.target.set(...initialCfg.target);
     controls.autoRotate = initialCfg.autoRotate;
-    controls.autoRotateSpeed = 0.5;
+    controls.autoRotateSpeed = 0.6;
     controlsRef.current = controls;
 
+    let resumeCinematicTimer: number | null = null;
+    const clearResumeTimer = () => {
+      if (resumeCinematicTimer !== null) {
+        window.clearTimeout(resumeCinematicTimer);
+        resumeCinematicTimer = null;
+      }
+    };
+
     const handleUserControlStart = () => {
+      clearResumeTimer();
       transitionRef.current.active = false;
       controls.autoRotate = false;
       setOrbitedTrigger(presetTriggerRef.current);
     };
+    const handleUserControlEnd = () => {
+      clearResumeTimer();
+      if (presetRef.current === 'overview') {
+        resumeCinematicTimer = window.setTimeout(() => {
+          if (!isDisposed && presetRef.current === 'overview' && !transitionRef.current.active) {
+            controls.autoRotate = true;
+          }
+        }, 6000);
+      }
+    };
     controls.addEventListener('start', handleUserControlStart);
+    controls.addEventListener('end', handleUserControlEnd);
 
     // Studio Lighting Rig
     const ambientLight = new THREE.AmbientLight(0xe2e8f0, 0.2);
@@ -1241,6 +1261,14 @@ export const CarScene: React.FC<CarSceneProps> = ({
       const targetLaneOpacity = showLaneLinesRef.current ? 0.92 : 0;
       laneLinesMat.opacity += (targetLaneOpacity - laneLinesMat.opacity) * 0.08;
 
+      // Cinematic showroom orbit: silky speed modulation + gentle crane elevation sweep
+      if (!tr.active && controls.autoRotate && presetRef.current === 'overview') {
+        controls.autoRotateSpeed = 0.58 + Math.sin(t * 0.22) * 0.18;
+        const baseHeight = themeRef.current === 'obsidian-luxe' && menuCollapsedRef.current ? 1.45 : 1.6;
+        const targetY = baseHeight + Math.sin(t * 0.28) * 0.34;
+        camera.position.y += (targetY - camera.position.y) * 0.015;
+      }
+
       controls.update();
       renderer.render(scene, camera);
     };
@@ -1249,10 +1277,12 @@ export const CarScene: React.FC<CarSceneProps> = ({
 
     return () => {
       isDisposed = true;
+      clearResumeTimer();
       cancelAnimationFrame(animId);
       window.removeEventListener('resize', handleResize);
       resizeObserver?.disconnect();
       controls.removeEventListener('start', handleUserControlStart);
+      controls.removeEventListener('end', handleUserControlEnd);
       controls.dispose();
       coolFloorTex.dispose();
       warmFloorTex.dispose();
