@@ -688,10 +688,10 @@ export const ObsidianNavMap: React.FC<ObsidianNavMapProps> = ({
                     aria-label="Toggle 3D Map View"
                     aria-pressed={is3DMap}
                     title={is3DMap ? 'Switch to 2D Top-Down' : 'Switch to 3D Driving View'}
-                    className={`flex h-6 items-center justify-center rounded-full border px-2 text-[10px] font-semibold tracking-wide backdrop-blur-md transition cursor-pointer ${
+                    className={`flex h-6 items-center justify-center px-1.5 text-[11px] font-semibold tracking-wide transition cursor-pointer ${
                       is3DMap
-                        ? 'border-[#d4b483]/60 bg-[#d4b483]/20 text-[#f5ebd8] shadow-[0_0_12px_rgba(212,180,131,0.3)]'
-                        : 'border-white/10 bg-black/65 text-[#d8d3c9] hover:border-[#d4b483]/45 hover:text-[#f5f2ec]'
+                        ? 'text-[#f1dec0] drop-shadow-[0_0_8px_rgba(212,180,131,0.55)]'
+                        : 'text-[#b5afa5] hover:text-[#f5f2ec]'
                     }`}
                   >
                     {is3DMap ? '3D' : '2D'}

@@ -5,6 +5,7 @@ import {
   Car,
   CloudSun,
   Disc3,
+  Fuel,
   Gauge,
   Heart,
   Info,
@@ -18,6 +19,7 @@ import {
   Play,
   Radio,
   Repeat,
+  Route,
   Signal,
   SkipBack,
   SkipForward,
@@ -27,6 +29,7 @@ import {
   Wrench,
 } from 'lucide-react';
 import { isVoiceMuted, setVoiceMuted, stopSpeaking } from '../utils/voiceAssistant';
+import { haversineMeters } from '../utils/speedCameras';
 import type { LayoutMode } from './CarScene';
 import type { TabKey } from './MenuStrip';
 import type { DashboardTheme } from '../types/theme';
@@ -102,6 +105,49 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
   const [bottomDrawerOpen, setBottomDrawerOpen] = useState(false);
   const [isMinimizing, setIsMinimizing] = useState(false);
   const [voiceMuted, setVoiceMutedState] = useState<boolean>(() => isVoiceMuted());
+  const [petrolLevelPct] = useState<number>(76);
+  const [distanceTraveledMi, setDistanceTraveledMi] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem('qashqai-trip-miles'));
+      return Number.isFinite(saved) && saved >= 0 ? saved : 14.2;
+    } catch {
+      return 14.2;
+    }
+  });
+
+  // Accumulate live distance traveled from GPS movement
+  useEffect(() => {
+    if (typeof navigator === 'undefined' || !('geolocation' in navigator)) return;
+    let lastPos: { lat: number; lon: number } | null = null;
+    const watchId = navigator.geolocation.watchPosition(
+      (pos) => {
+        const lat = pos.coords.latitude;
+        const lon = pos.coords.longitude;
+        if (lastPos) {
+          const deltaMeters = haversineMeters(lastPos.lat, lastPos.lon, lat, lon);
+          // Ignore GPS jitter (<15m) or sudden jumps (>500m in one tick)
+          if (deltaMeters >= 15 && deltaMeters <= 500) {
+            const deltaMiles = deltaMeters / 1609.344;
+            setDistanceTraveledMi((prev) => {
+              const next = +(prev + deltaMiles).toFixed(1);
+              try {
+                localStorage.setItem('qashqai-trip-miles', String(next));
+              } catch {
+                // Ignore storage errors
+              }
+              return next;
+            });
+            lastPos = { lat, lon };
+          }
+        } else {
+          lastPos = { lat, lon };
+        }
+      },
+      () => {},
+      { enableHighAccuracy: true, maximumAge: 4000, timeout: 12000 }
+    );
+    return () => navigator.geolocation.clearWatch(watchId);
+  }, []);
 
   const handleMinimizeToDock = () => {
     if (isMinimizing) return;
@@ -241,7 +287,7 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
                   onClick={() => onSelectTab('carInfo')}
                   className="relative flex flex-1 flex-col items-start justify-between overflow-hidden rounded-2xl obsidian-card p-3 text-left transition hover:brightness-110 cursor-pointer"
                 >
-                  <div className="relative z-10">
+                  <div className="relative z-10 w-full">
                     <div className="text-xs sm:text-[13px] font-medium text-[#f1ede6]">
                       More Services ›
                     </div>
@@ -249,6 +295,41 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
                       Diagnostics &amp; MOT
                     </div>
                   </div>
+
+                  {/* Petrol Level & Distance Traveled */}
+                  <div className="relative z-10 my-2 flex w-full flex-col gap-2">
+                    <div className="flex flex-col gap-1">
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="inline-flex items-center gap-1 text-[#b5afa5]">
+                          <Fuel className="h-3 w-3 shrink-0 text-[#d4b483]" />
+                          <span>Petrol</span>
+                        </span>
+                        <span className="font-semibold text-[#f1ede6] tabular-nums">
+                          {petrolLevelPct}%
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                        <div
+                          className="h-full rounded-full transition-all duration-500"
+                          style={{
+                            width: `${petrolLevelPct}%`,
+                            background: 'linear-gradient(90deg, #8d6d42 0%, #d4b483 70%, #f1dec0 100%)',
+                          }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between text-[10px]">
+                      <span className="inline-flex items-center gap-1 text-[#b5afa5]">
+                        <Route className="h-3 w-3 shrink-0 text-[#d4b483]" />
+                        <span>Distance</span>
+                      </span>
+                      <span className="font-semibold text-[#f1ede6] tabular-nums">
+                        {distanceTraveledMi.toFixed(1)} mi
+                      </span>
+                    </div>
+                  </div>
+
                   <div className="relative z-10 flex flex-col gap-0.5 text-[10px] text-[#b5afa5]">
                     <span className="truncate">MOT • Oct 2026</span>
                     <span className="truncate text-[#8d887f]">DPF &amp; Oil OK</span>
