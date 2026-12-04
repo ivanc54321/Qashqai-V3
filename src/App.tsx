@@ -34,6 +34,7 @@ import {
 import { CarScene, type CarHotspotState, type CameraPreset, type LayoutMode } from './components/CarScene';
 import { MenuStrip, type TabKey, type MediaMode } from './components/MenuStrip';
 import { ObsidianLuxeCockpit } from './components/ObsidianLuxeCockpit';
+import { AgamaCockpit, type AgamaHubMode } from './components/AgamaCockpit';
 import { VoiceAssistantOverlay } from './components/VoiceAssistantOverlay';
 import { loadStoredTheme, THEME_STORAGE_KEY, type DashboardTheme } from './types/theme';
 import { MobileLandingOverlay } from './components/MobileLandingOverlay';
@@ -173,6 +174,7 @@ export function App() {
   const [classicDrawerOpen, setClassicDrawerOpen] = useState<boolean>(false);
   const [classicNow, setClassicNow] = useState<Date>(() => new Date());
   const [theme, setTheme] = useState<DashboardTheme>(loadStoredTheme);
+  const [agamaHubMode, setAgamaHubMode] = useState<AgamaHubMode>('nissan');
 
   useEffect(() => {
     const id = setInterval(() => setClassicNow(new Date()), 15000);
@@ -188,7 +190,9 @@ export function App() {
   }, [theme]);
 
   const handleToggleTheme = useCallback(() => {
-    setTheme((t) => (t === 'obsidian-luxe' ? 'classic' : 'obsidian-luxe'));
+    setTheme((t) =>
+      t === 'obsidian-luxe' ? 'classic' : t === 'classic' ? 'agama' : 'obsidian-luxe'
+    );
   }, []);
 
   // Tesla-style driving HUD state
@@ -478,10 +482,10 @@ export function App() {
 
   const activeCameraLimit = nearestCamera?.camera.maxspeed ?? 30;
   const isOverSpeed = gear === 'D' && displayedSpeed > activeCameraLimit;
-  const showLaneLines =
-    activeTab !== 'interior' && activeTab !== 'carInfo' && (gear === 'D' || activeTab === 'navigation');
+  const showLaneLines = false;
 
   const isLuxe = theme === 'obsidian-luxe';
+  const isAgama = theme === 'agama';
 
   const menuStripNode = (
     <MenuStrip
@@ -670,7 +674,7 @@ export function App() {
         {/* Driving HUD Overlay (Speed Camera Radar & Reverse Assist) */}
         <section
           className={`pointer-events-none absolute top-9 left-0 z-20 flex flex-col items-center transition-all duration-300 ${
-            showMobileLanding || (isLuxe && gear !== 'R') ? 'hidden' : ''
+            showMobileLanding || isAgama || (isLuxe && gear !== 'R') ? 'hidden' : ''
           } ${
             layoutMode === 'vertical-mobile'
               ? 'w-full pt-2 px-3'
@@ -772,9 +776,9 @@ export function App() {
           )}
         </section>
 
-        {/* Classic Thin Full-Width Top Status Bar (Obsidian-style, no duplicate nav tabs) */}
-        {!isLuxe && !showMobileLanding && (
-          <header className="fixed top-0 inset-x-0 z-30 flex h-9 items-center justify-between border-b border-white/10 bg-black/80 px-3 sm:px-5 backdrop-blur-xl text-xs text-zinc-200">
+        {/* Classic Thin Full-Width Top Status Bar (Obsidian-style, transparent, no duplicate nav tabs) */}
+        {!isLuxe && !isAgama && !showMobileLanding && (
+          <header className="fixed top-0 inset-x-0 z-30 flex h-9 items-center justify-between px-3 sm:px-5 text-xs text-zinc-200">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="font-semibold tabular-nums text-white whitespace-nowrap">
                 {classicNow.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}
@@ -840,8 +844,8 @@ export function App() {
           </header>
         )}
 
-        {/* Infotainment Panel (Classic Split-screen OR Hidden Audio Host in Luxe Bento Home) */}
-        {isLuxe && !showMobileLanding ? (
+        {/* Infotainment Panel (Classic Split-screen OR Hidden Audio Host in Luxe/AGAMA Hub) */}
+        {(isLuxe || isAgama) && !showMobileLanding ? (
           menuCollapsed ? (
             <div className="hidden" aria-hidden="true">
               {menuStripNode}
@@ -849,27 +853,27 @@ export function App() {
           ) : null
         ) : (
           <section
-            className={`pointer-events-none absolute z-20 flex flex-col transition-all duration-300 ${
+            className={`absolute z-20 flex flex-col origin-bottom transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               showMobileLanding ? 'hidden' : ''
             } ${
-              (activeTab === 'carInfo' || activeTab === 'engine') && !menuCollapsed
+              menuCollapsed
+                ? 'pointer-events-none translate-y-[85%] scale-75 opacity-0'
+                : 'pointer-events-none translate-y-0 scale-100 opacity-100'
+            } ${
+              activeTab === 'carInfo' || activeTab === 'engine'
                 ? 'top-9 inset-x-0 p-2 lg:p-3'
                 : layoutMode === 'vertical-mobile'
-                  ? menuCollapsed
-                    ? 'bottom-12 right-0 w-auto justify-end p-2'
-                    : 'inset-x-0 top-[38%] bottom-12 justify-stretch p-2'
+                  ? 'inset-x-0 top-[38%] bottom-12 justify-stretch p-2'
                   : layoutMode === 'horizontal-mobile'
-                    ? menuCollapsed
-                      ? `top-9 bottom-11 ${activeTab === 'interior' ? 'left-0' : 'right-0'} w-auto justify-center p-2`
-                      : `top-9 bottom-11 ${activeTab === 'interior' ? 'left-0 w-[52%]' : 'right-0 w-[65%]'} justify-stretch p-2`
-                    : menuCollapsed
-                      ? `top-9 bottom-14 ${activeTab === 'interior' ? 'left-0' : 'right-0'} w-auto justify-center p-3 lg:p-4`
-                      : `top-9 bottom-14 ${activeTab === 'interior' ? 'left-0 w-[44%] max-w-[520px]' : 'right-0 w-[62%] max-w-[820px]'} justify-stretch p-3 lg:p-4`
+                    ? `top-9 bottom-11 ${activeTab === 'interior' ? 'left-0 w-[52%]' : 'right-0 w-[65%]'} justify-stretch p-2`
+                    : `top-9 bottom-14 ${activeTab === 'interior' ? 'left-0 w-[44%] max-w-[520px]' : 'right-0 w-[62%] max-w-[820px]'} justify-stretch p-3 lg:p-4`
             }`}
           >
             <div
-              className={`pointer-events-auto ${
-                (activeTab === 'carInfo' || activeTab === 'engine') && !menuCollapsed
+              className={`${
+                menuCollapsed ? 'pointer-events-none' : 'pointer-events-auto'
+              } ${
+                activeTab === 'carInfo' || activeTab === 'engine'
                   ? 'h-auto'
                   : 'h-full max-h-full overflow-y-auto'
               }`}
@@ -914,8 +918,44 @@ export function App() {
         </ObsidianLuxeCockpit>
       )}
 
+      {/* AGAMA Radial Hub Cockpit */}
+      {isAgama && !showMobileLanding && (
+        <AgamaCockpit
+          activeTab={activeTab}
+          onSelectTab={handleSelectTab}
+          onSelectMediaMode={(mode) => openMediaModeRef.current?.(mode)}
+          menuCollapsed={menuCollapsed}
+          onReturnToHub={() => {
+            setActiveTab('overview');
+            setMenuCollapsed(true);
+            setCameraPreset('overview');
+            setPresetTrigger((n) => n + 1);
+          }}
+          hubMode={agamaHubMode}
+          onCycleHubMode={() => {
+            setAgamaHubMode((m) =>
+              m === 'nissan' ? 'car3d' : m === 'car3d' ? 'clock' : 'nissan'
+            );
+          }}
+          nowPlayingLabel={nowPlayingLabel}
+          isAudioPlaying={isAudioPlaying}
+          onTogglePlay={() => toggleMiniPlayRef.current?.()}
+          onSkipMedia={(dir) => {
+            skipMediaRef.current?.(dir);
+          }}
+          nightDim={nightDim}
+          onToggleNightDim={() => setNightDim((d) => !d)}
+          assistantOpen={assistantOpen}
+          onToggleAssistant={() => setAssistantOpen((o) => !o)}
+          onToggleTheme={handleToggleTheme}
+          layoutMode={layoutMode}
+        >
+          {!menuCollapsed ? menuStripNode : null}
+        </AgamaCockpit>
+      )}
+
       {/* Gemini AI Minimalist Bottom Text Overlay (Classic only) */}
-      {!isLuxe && geminiPrompt && !showMobileLanding && !assistantOpen && (
+      {!isLuxe && !isAgama && geminiPrompt && !showMobileLanding && !assistantOpen && (
         <div
           className={`fixed left-3 sm:left-4 z-35 flex items-center gap-2 rounded-full border border-white/10 bg-black/55 px-3 py-1.5 backdrop-blur-md shadow-lg ${
             activeTab === 'media'
@@ -1089,7 +1129,7 @@ export function App() {
       )}
 
       {/* Classic Slide-Up Burger Drawer (Lights, Doors, Trunk, Heated Seats, Interior, Engine, Mini Player & Volume) */}
-      {!isLuxe && !showMobileLanding && (
+      {!isLuxe && !isAgama && !showMobileLanding && (
         <div
           className={`fixed inset-x-0 z-30 overflow-hidden transition-all duration-300 ease-out ${
             layoutMode === 'horizontal-mobile'
@@ -1231,7 +1271,7 @@ export function App() {
       {/* Clean Obsidian-Style Bottom Dock Bar (Classic Theme) */}
       <footer
         className={`fixed inset-x-0 bottom-0 z-30 flex items-center justify-between border-t border-white/10 bg-black/85 backdrop-blur-xl text-zinc-200 ${
-          showMobileLanding || isLuxe ? 'hidden' : ''
+          showMobileLanding || isLuxe || isAgama ? 'hidden' : ''
         } ${
           layoutMode === 'horizontal-mobile'
             ? 'h-11 px-3'

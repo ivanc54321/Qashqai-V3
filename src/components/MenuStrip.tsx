@@ -1,7 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Hls from 'hls.js';
 import {
-  Car,
   Navigation,
   MapPin,
   Play,
@@ -9,9 +8,6 @@ import {
   SkipBack,
   SkipForward,
   Volume2,
-  Lightbulb,
-  DoorOpen,
-  PackageOpen,
   Fuel,
   Search,
   ShieldCheck,
@@ -29,7 +25,6 @@ import {
   ExternalLink,
   Layers,
   PanelRightClose,
-  PanelRightOpen,
   ArrowUp,
   Wifi,
   Bluetooth,
@@ -134,9 +129,6 @@ const stripExtension = (filename: string) => filename.replace(/\.[^/.]+$/, '');
 export const MenuStrip: React.FC<MenuStripProps> = ({
   activeTab,
   onSelectTab,
-  hotspotState,
-  onToggleHotspot,
-  isCollapsed,
   onToggleCollapse,
   volume,
   onChangeVolume,
@@ -765,122 +757,8 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
 
   return (
     <aside className="flex h-full w-full flex-col gap-3 text-zinc-100">
-      {/* Minimized Vertical Glass Icon Dock */}
-      {isCollapsed && (
-        <div className="flex flex-col items-center gap-2 rounded-3xl border border-white/10 bg-black/42 p-2 backdrop-blur-xl shadow-2xl">
-          <button
-            type="button"
-            onClick={onToggleCollapse}
-            className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-black shadow-md hover:scale-105 active:scale-95 transition cursor-pointer"
-            aria-label="Expand menu"
-            title="Expand Menu"
-          >
-            <PanelRightOpen className="h-4 w-4" />
-          </button>
-
-          <div className="h-px w-7 bg-white/10 my-0.5" />
-
-          {(
-            [
-              { key: 'overview', label: 'Overview', Icon: Car },
-              { key: 'carInfo', label: 'Car Information', Icon: Info },
-              { key: 'navigation', label: 'Navigation', Icon: Navigation },
-              { key: 'media', label: 'Media', Icon: Radio },
-              { key: 'interior', label: 'Interior', Icon: Gauge },
-              { key: 'engine', label: 'Engine', Icon: Wrench },
-              { key: 'camera', label: 'Cabin Cam', Icon: Camera },
-            ] as const
-          ).map(({ key, label, Icon }) => {
-            const isActive = activeTab === key;
-            const showLiveDot =
-              (key === 'media' && activeAudioSource === 'radio' && radioStatus === 'playing') ||
-              (key === 'camera' && cabinCamActive);
-            return (
-              <button
-                key={key}
-                type="button"
-                onClick={() => onSelectTab(key)}
-                className={`relative flex h-11 w-11 items-center justify-center rounded-2xl border transition cursor-pointer ${
-                  isActive
-                    ? 'border-white/30 bg-white/15 text-white'
-                    : 'border-transparent bg-white/[0.04] text-zinc-400 hover:bg-white/10 hover:text-white'
-                }`}
-                aria-label={`Open ${label}`}
-                title={label}
-              >
-                <Icon className="h-4 w-4" />
-                {showLiveDot && (
-                  <span className="absolute right-2 top-2 h-2 w-2 rounded-full bg-red-500 animate-pulse" />
-                )}
-              </button>
-            );
-          })}
-
-          <div className="h-px w-7 bg-white/10 my-0.5" />
-
-          <button
-            type="button"
-            onClick={() => onToggleHotspot('headlights')}
-            className={`flex h-11 w-11 items-center justify-center rounded-2xl border transition cursor-pointer ${
-              hotspotState.headlights
-                ? 'border-white/35 bg-white/15 text-white'
-                : 'border-transparent bg-white/[0.04] text-zinc-400 hover:bg-white/10 hover:text-white'
-            }`}
-            aria-label="Toggle Lights"
-            title="Lights"
-          >
-            <Lightbulb className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onToggleHotspot('doorsOpen')}
-            className={`flex h-11 w-11 items-center justify-center rounded-2xl border transition cursor-pointer ${
-              hotspotState.doorsOpen
-                ? 'border-white/35 bg-white/15 text-white'
-                : 'border-transparent bg-white/[0.04] text-zinc-400 hover:bg-white/10 hover:text-white'
-            }`}
-            aria-label="Toggle Doors"
-            title="Doors"
-          >
-            <DoorOpen className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => onToggleHotspot('trunkOpen')}
-            className={`flex h-11 w-11 items-center justify-center rounded-2xl border transition cursor-pointer ${
-              hotspotState.trunkOpen
-                ? 'border-white/35 bg-white/15 text-white'
-                : 'border-transparent bg-white/[0.04] text-zinc-400 hover:bg-white/10 hover:text-white'
-            }`}
-            aria-label="Toggle Trunk"
-            title="Trunk"
-          >
-            <PackageOpen className="h-4 w-4" />
-          </button>
-
-          {onToggleTheme && (
-            <>
-              <div className="h-px w-7 bg-white/10 my-0.5" />
-              <button
-                type="button"
-                onClick={onToggleTheme}
-                className={`flex h-11 w-11 items-center justify-center rounded-2xl border transition cursor-pointer ${
-                  theme === 'obsidian-luxe'
-                    ? 'border-[#d4b483]/45 bg-[#d4b483]/15 text-[#f0d9b5]'
-                    : 'border-transparent bg-white/[0.04] text-zinc-400 hover:bg-white/10 hover:text-white'
-                }`}
-                aria-label="Switch UI Theme"
-                title={theme === 'obsidian-luxe' ? 'Theme: Obsidian Luxe (Click for Classic)' : 'Theme: Classic (Click for Obsidian Luxe)'}
-              >
-                <Palette className="h-4 w-4" />
-              </button>
-            </>
-          )}
-        </div>
-      )}
-
-      {/* Full Expanded Menu */}
-      <div className={isCollapsed ? 'hidden' : `flex h-full w-full flex-col ${isCompact ? 'gap-1.5' : 'gap-2.5'}`}>
+      {/* Full Expanded Menu (parent section handles minimize-to-bottom-dock animation) */}
+      <div className={`flex h-full w-full flex-col ${isCompact ? 'gap-1.5' : 'gap-2.5'}`}>
         {/* Top Status Bar removed: both Classic and Obsidian Luxe now use the thin full-width top status bar */}
         <div className="hidden">
           <div className="flex items-center gap-2 min-w-0">
@@ -1639,30 +1517,28 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                             `${activeStation.nowPlaying.artist} — ${activeStation.nowPlaying.track}`}
                     </div>
                   </div>
-                  {/* Subtle Apple-like equalizer visualizer */}
+                  {/* Apple-like equalizer visualizer */}
                   <div
-                    className="flex h-4 items-end gap-[2.5px] px-1"
+                    className="flex h-10 flex-1 min-w-[120px] max-w-[300px] items-end gap-[3px] px-2"
                     aria-hidden="true"
                   >
-                    {[
-                      { delay: '0ms', height: '65%' },
-                      { delay: '180ms', height: '100%' },
-                      { delay: '340ms', height: '50%' },
-                      { delay: '120ms', height: '82%' },
-                    ].map((bar, idx) => {
+                    {Array.from({ length: 28 }, (_, idx) => {
+                      const heights = [45, 75, 58, 95, 65, 88, 50, 100, 72, 84, 52, 90, 62, 78];
+                      const height = `${heights[idx % heights.length]}%`;
+                      const delay = `${(idx * 65) % 420}ms`;
                       const isPlayingNow =
                         activeAudioSource === 'radio' && radioStatus === 'playing';
                       return (
                         <span
                           key={idx}
-                          className={`w-[2.5px] rounded-full transition-all duration-300 ${
+                          className={`flex-1 rounded-full transition-all duration-300 ${
                             isPlayingNow
                               ? 'apple-eq-bar bg-white/85'
                               : 'bg-white/25'
                           }`}
                           style={{
-                            height: isPlayingNow ? bar.height : '28%',
-                            animationDelay: bar.delay,
+                            height: isPlayingNow ? height : '28%',
+                            animationDelay: delay,
                           }}
                         />
                       );

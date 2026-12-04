@@ -12,8 +12,7 @@ import {
   Mic,
   Navigation,
   Palette,
-  PanelRightClose,
-  PanelRightOpen,
+  PanelBottomClose,
   Pause,
   Play,
   Radio,
@@ -66,9 +65,9 @@ export interface ObsidianLuxeCockpitProps {
 
 function getGreeting(): string {
   const hour = new Date().getHours();
-  if (hour < 12) return 'Good Morning, Qashqai';
-  if (hour < 18) return 'Good Afternoon, Qashqai';
-  return 'Good Evening, Qashqai';
+  if (hour < 12) return 'Good Morning, Ivan';
+  if (hour < 18) return 'Good Afternoon, Ivan';
+  return 'Good Evening, Ivan';
 }
 
 export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
@@ -99,8 +98,17 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
   const [elapsedSec, setElapsedSec] = useState(119); // 01:59
   const [showMediaPlayer, setShowMediaPlayer] = useState(false);
   const [bottomDrawerOpen, setBottomDrawerOpen] = useState(false);
-  const [rightRailMinimized, setRightRailMinimized] = useState(false);
+  const [isMinimizing, setIsMinimizing] = useState(false);
   const [voiceMuted, setVoiceMutedState] = useState<boolean>(() => isVoiceMuted());
+
+  const handleMinimizeToDock = () => {
+    if (isMinimizing) return;
+    setIsMinimizing(true);
+    setTimeout(() => {
+      setIsMinimizing(false);
+      onReturnToBentoHome();
+    }, 280);
+  };
 
   const handleToggleVoiceMute = () => {
     const next = !voiceMuted;
@@ -248,59 +256,14 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
               <span className="h-0.5 w-1.5 rounded-full bg-white/25" />
             </div>
           </>
-        ) : rightRailMinimized ? (
-          /* Minimized Right Icon Rail (like Classic MenuStrip icon dock, styled in Obsidian Luxe) */
-          <div className="pointer-events-auto ml-auto my-auto flex flex-col items-center gap-1.5 rounded-2xl obsidian-card p-1.5 shadow-[0_24px_60px_rgba(0,0,0,0.92),0_0_32px_rgba(154,123,79,0.12)]">
-            <button
-              type="button"
-              onClick={() => setRightRailMinimized(false)}
-              className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#ebd3a7] to-[#c8a46e] text-black shadow-[0_4px_14px_rgba(212,180,131,0.28)] hover:scale-105 transition cursor-pointer"
-              title="Expand Panel"
-              aria-label="Expand Panel"
-            >
-              <PanelRightOpen className="h-4 w-4" />
-            </button>
-            <div className="h-px w-6 bg-white/10 my-0.5" />
-            {(
-              [
-                { key: 'overview', label: 'Overview', Icon: Car },
-                { key: 'carInfo', label: 'Car Info', Icon: Info },
-                { key: 'navigation', label: 'Navigation', Icon: Navigation },
-                { key: 'media', label: 'Media', Icon: Radio },
-                { key: 'interior', label: 'Interior', Icon: Gauge },
-                { key: 'engine', label: 'Engine', Icon: Wrench },
-                { key: 'camera', label: 'Cabin Cam', Icon: Camera },
-              ] as { key: TabKey; label: string; Icon: React.ComponentType<{ className?: string }> }[]
-            ).map(({ key, label, Icon }) => {
-              const isActive = activeTab === key;
-              return (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => {
-                    onSelectTab(key);
-                    setRightRailMinimized(false);
-                  }}
-                  className={`relative flex h-9 w-9 items-center justify-center rounded-xl transition cursor-pointer ${
-                    isActive
-                      ? 'bg-[#d4b483]/20 text-[#f0d9b5]'
-                      : 'text-[#9a958d] hover:bg-white/[0.06] hover:text-white'
-                  }`}
-                  title={label}
-                  aria-label={`Open ${label}`}
-                >
-                  <Icon className="h-4 w-4" />
-                  {key === 'camera' && cabinCamActive && (
-                    <span className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
-                  )}
-                </button>
-              );
-            })}
-          </div>
         ) : (
-          /* Slide-Out Sub-Panel (keeps 3D Qashqai visible on the left for Overview/Nav/Media/Cam, or right for Interior) */
+          /* Slide-Out Sub-Panel (animates down into the bottom dock on minimize) */
           <div
-            className={`pointer-events-auto relative flex-1 min-h-0 overflow-hidden rounded-2xl obsidian-card-gold p-2.5 flex flex-col gap-2 transition-all duration-300 ${
+            className={`pointer-events-auto relative flex-1 min-h-0 overflow-hidden rounded-2xl obsidian-card-gold p-2.5 flex flex-col gap-2 origin-bottom transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+              isMinimizing
+                ? 'translate-y-[85%] scale-75 opacity-0 pointer-events-none'
+                : 'panel-enter-from-dock translate-y-0 scale-100 opacity-100'
+            } ${
               activeTab === 'carInfo' || activeTab === 'engine'
                 ? 'w-full'
                 : activeTab === 'interior'
@@ -322,19 +285,16 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
               <div className="flex items-center gap-1.5">
                 <button
                   type="button"
-                  onClick={() => setRightRailMinimized(true)}
+                  onClick={handleMinimizeToDock}
                   className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/[0.05] text-[#b5afa5] hover:bg-white/10 hover:text-white transition cursor-pointer"
-                  title="Minimize to Icons"
-                  aria-label="Minimize panel to icons"
+                  title="Minimize to Bottom Dock"
+                  aria-label="Minimize panel to bottom dock"
                 >
-                  <PanelRightClose className="h-3.5 w-3.5" />
+                  <PanelBottomClose className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    setRightRailMinimized(false);
-                    onReturnToBentoHome();
-                  }}
+                  onClick={handleMinimizeToDock}
                   className="rounded-lg bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-[#e5dfd3] hover:bg-white/10 transition cursor-pointer"
                 >
                   ← Cockpit
@@ -356,11 +316,11 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
             showMediaPlayer ? 'max-h-14 opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
           }`}
         >
-          <div className="relative flex h-11 sm:h-12 items-center justify-between gap-3 bg-[#09090a] px-4 sm:px-6">
-            {/* Warm Bronze Progress Fill */}
+          <div className="relative flex h-11 sm:h-12 items-center justify-between gap-3 bg-[#040405] px-4 sm:px-6">
+            {/* Warm Bronze Progress Fill (reaches past heart icon & fades smoothly) */}
             <div
               className="pointer-events-none absolute inset-y-0 left-0 bronze-progress-fill transition-all duration-700"
-              style={{ width: `${mediaProgressPct}%` }}
+              style={{ width: `${Math.min(34, Math.max(26, mediaProgressPct * 0.65))}%` }}
             />
 
             {/* Left Unboxed Transport Controls */}
@@ -441,6 +401,23 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
               <span className="hidden sm:inline-flex shrink-0 items-center rounded border border-[#d4b483]/40 px-1.5 py-0.5 text-[9px] font-semibold tracking-wider text-[#c9b086]">
                 {radioLive ? 'LIVE' : 'HQ'}
               </span>
+              {isAudioPlaying && (
+                <span className="inline-flex h-3.5 shrink-0 items-end gap-[2px]" aria-hidden="true">
+                  {[
+                    { delay: '0ms', height: '55%' },
+                    { delay: '140ms', height: '100%' },
+                    { delay: '280ms', height: '45%' },
+                    { delay: '90ms', height: '85%' },
+                    { delay: '210ms', height: '65%' },
+                  ].map((bar, idx) => (
+                    <span
+                      key={idx}
+                      className="apple-eq-bar w-[2px] rounded-full bg-[#e6cc9f]"
+                      style={{ height: bar.height, animationDelay: bar.delay }}
+                    />
+                  ))}
+                </span>
+              )}
             </button>
 
             {/* Right Timestamp */}
