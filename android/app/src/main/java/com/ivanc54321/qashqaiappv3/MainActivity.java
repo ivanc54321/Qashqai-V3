@@ -2,6 +2,8 @@ package com.ivanc54321.qashqaiappv3;
 
 import android.os.Bundle;
 import android.view.WindowManager;
+import android.webkit.CookieManager;
+import android.webkit.WebView;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -13,6 +15,21 @@ public class MainActivity extends BridgeActivity {
         super.onCreate(savedInstanceState);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         hideSystemBars();
+
+        // Persist first- and third-party cookies (Google, YouTube, Spotify) across app restarts & updates
+        CookieManager cookieManager = CookieManager.getInstance();
+        cookieManager.setAcceptCookie(true);
+        if (getBridge() != null && getBridge().getWebView() != null) {
+            WebView webView = getBridge().getWebView();
+            webView.getSettings().setDomStorageEnabled(true);
+            cookieManager.setAcceptThirdPartyCookies(webView, true);
+        }
+    }
+
+    @Override
+    public void onPause() {
+        super.onPause();
+        CookieManager.getInstance().flush();
     }
 
     @Override

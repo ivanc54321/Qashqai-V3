@@ -34,10 +34,7 @@ import {
   ParkingSquare,
   BatteryCharging,
   Activity,
-  Music2,
-  Tv,
   Info,
-  Disc3,
   Palette,
   Eye,
 } from 'lucide-react';
@@ -1442,36 +1439,80 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
         {/* Tab 3: Media Hub (UK Radio • Spotify • YouTube • Persistent Local Music • Videos) */}
         {activeTab === 'media' && (
           <div className="flex flex-col gap-3 rounded-3xl border border-white/10 bg-black/42 p-3.5 sm:p-4 backdrop-blur-xl shadow-2xl">
-            <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 rounded-xl border border-white/10 bg-white/[0.04] p-1">
+            <div className="flex items-center justify-between gap-1 rounded-xl border border-white/10 bg-white/[0.04] p-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {(
                 [
-                  { id: 'radio', label: 'Radio', Icon: Radio },
-                  { id: 'ytmusic', label: 'YT Music', Icon: Disc3 },
-                  { id: 'spotify', label: 'Spotify', Icon: Music2 },
-                  { id: 'youtube', label: 'YouTube', Icon: Tv },
-                  { id: 'music', label: 'Music', Icon: Music },
-                  { id: 'videos', label: 'Videos', Icon: Film },
+                  { id: 'radio', label: 'Radio' },
+                  { id: 'ytmusic', label: 'YT Music' },
+                  { id: 'spotify', label: 'Spotify' },
+                  { id: 'youtube', label: 'YouTube' },
+                  { id: 'music', label: 'Music' },
+                  { id: 'videos', label: 'Videos' },
                 ] as const
-              ).map(({ id, label, Icon }) => {
+              ).map(({ id, label }) => {
                 const active = mediaMode === id;
+                const renderLogo = () => {
+                  if (id === 'ytmusic') {
+                    return (
+                      <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10.5" fill="#FF0033" />
+                        <circle cx="12" cy="12" r="6.5" fill="none" stroke="#fff" strokeWidth="1.4" />
+                        <polygon points="10.5,8.8 15.8,12 10.5,15.2" fill="#fff" />
+                      </svg>
+                    );
+                  }
+                  if (id === 'spotify') {
+                    return (
+                      <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10.5" fill="#1DB954" />
+                        <path d="M7.2 9.8c3.2-.9 6.8-.6 9.6.9" fill="none" stroke="#000" strokeWidth="1.7" strokeLinecap="round" />
+                        <path d="M8.1 12.6c2.6-.7 5.5-.4 7.8.7" fill="none" stroke="#000" strokeWidth="1.5" strokeLinecap="round" />
+                        <path d="M9 15.3c2-.5 4.2-.3 6 .6" fill="none" stroke="#000" strokeWidth="1.3" strokeLinecap="round" />
+                      </svg>
+                    );
+                  }
+                  if (id === 'youtube') {
+                    return (
+                      <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0" aria-hidden="true">
+                        <rect x="2" y="5" width="20" height="14" rx="4" fill="#FF0000" />
+                        <polygon points="10,8.8 15.6,12 10,15.2" fill="#fff" />
+                      </svg>
+                    );
+                  }
+                  if (id === 'radio') return <Radio className="h-4 w-4 shrink-0" />;
+                  if (id === 'music') return <Music className="h-4 w-4 shrink-0" />;
+                  return <Film className="h-4 w-4 shrink-0" />;
+                };
+
                 return (
                   <button
                     key={id}
+                    type="button"
                     onClick={() => setMediaMode(id)}
-                    className={`flex items-center justify-center gap-1 rounded-lg py-1.5 px-1 text-[10px] sm:text-[11px] font-semibold transition cursor-pointer ${
+                    title={label}
+                    aria-label={label}
+                    className={`group flex items-center justify-center rounded-lg py-1.5 px-2.5 text-[11px] font-semibold transition-all duration-300 cursor-pointer ${
                       active
                         ? id === 'spotify'
-                          ? 'bg-[#1DB954] text-black shadow-sm'
+                          ? 'bg-[#1DB954]/20 text-[#1ed760] border border-[#1DB954]/40 shadow-sm'
                           : id === 'youtube'
-                            ? 'bg-red-600 text-white shadow-sm'
+                            ? 'bg-red-600/25 text-red-200 border border-red-500/40 shadow-sm'
                             : id === 'ytmusic'
-                              ? 'bg-rose-600 text-white shadow-sm'
+                              ? 'bg-rose-600/25 text-rose-200 border border-rose-500/40 shadow-sm'
                               : 'bg-white text-black shadow-sm'
-                        : 'text-zinc-400 hover:bg-white/5 hover:text-white'
+                        : 'text-zinc-300 hover:bg-white/10 hover:text-white border border-transparent'
                     }`}
                   >
-                    <Icon className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate">{label}</span>
+                    {renderLogo()}
+                    <span
+                      className={`overflow-hidden whitespace-nowrap transition-all duration-300 ${
+                        active
+                          ? 'ml-1.5 max-w-[80px] opacity-100'
+                          : 'max-w-0 opacity-0 group-hover:ml-1.5 group-hover:max-w-[80px] group-hover:opacity-100'
+                      }`}
+                    >
+                      {label}
+                    </span>
                   </button>
                 );
               })}

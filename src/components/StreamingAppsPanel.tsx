@@ -23,6 +23,9 @@ const SPOTIFY_STORAGE_KEY = 'qashqai_custom_spotify_v1';
 const YOUTUBE_STORAGE_KEY = 'qashqai_custom_youtube_v1';
 const YTMUSIC_STORAGE_KEY = 'qashqai_custom_ytmusic_v1';
 const GOOGLE_ACCOUNTS_STORAGE_KEY = 'qashqai_ytmusic_accounts_v1';
+const ACTIVE_ACCOUNT_STORAGE_KEY = 'qashqai_ytmusic_active_account_v1';
+const YTMUSIC_HOME_STORAGE_KEY = 'qashqai_ytmusic_home_v1';
+const SPOTIFY_HOME_STORAGE_KEY = 'qashqai_spotify_home_v1';
 
 interface GoogleAccount {
   id: string;
@@ -90,6 +93,22 @@ export const StreamingAppsPanel: React.FC<StreamingAppsPanelProps> = ({
   const [spotifyUrl, setSpotifyUrl] = useState('');
   const [spotifyName, setSpotifyName] = useState('');
   const [spotifyErr, setSpotifyErr] = useState<string | null>(null);
+  const [spotifyShowHome, setSpotifyShowHome] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(SPOTIFY_HOME_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleSpotifyShowHome = (next: boolean) => {
+    setSpotifyShowHome(next);
+    try {
+      localStorage.setItem(SPOTIFY_HOME_STORAGE_KEY, next ? '1' : '0');
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   // YouTube state
   const [customYouTube, setCustomYouTube] = useState<YouTubePreset[]>(() => {
@@ -121,9 +140,15 @@ export const StreamingAppsPanel: React.FC<StreamingAppsPanelProps> = ({
       { id: 'ga-default', name: 'Primary Account', email: 'Google Account #1', authIndex: 0 },
     ];
   });
-  const [activeAccountId, setActiveAccountId] = useState<string>(
-    () => googleAccounts[0]?.id ?? 'ga-default'
-  );
+  const [activeAccountId, setActiveAccountId] = useState<string>(() => {
+    try {
+      const saved = localStorage.getItem(ACTIVE_ACCOUNT_STORAGE_KEY);
+      if (saved && googleAccounts.some((a) => a.id === saved)) return saved;
+    } catch {
+      // Ignore storage errors
+    }
+    return googleAccounts[0]?.id ?? 'ga-default';
+  });
   const [googleSignInOpen, setGoogleSignInOpen] = useState(false);
   const [newAccName, setNewAccName] = useState('');
   const [newAccEmail, setNewAccEmail] = useState('');
@@ -138,6 +163,31 @@ export const StreamingAppsPanel: React.FC<StreamingAppsPanelProps> = ({
     }
   });
   const [activeYtMusic, setActiveYtMusic] = useState<YouTubePreset>(DEFAULT_YTMUSIC_PRESETS[0]);
+  const [ytmShowHome, setYtmShowHome] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(YTMUSIC_HOME_STORAGE_KEY) === '1';
+    } catch {
+      return false;
+    }
+  });
+
+  const selectGoogleAccount = (id: string) => {
+    setActiveAccountId(id);
+    try {
+      localStorage.setItem(ACTIVE_ACCOUNT_STORAGE_KEY, id);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const toggleYtmShowHome = (next: boolean) => {
+    setYtmShowHome(next);
+    try {
+      localStorage.setItem(YTMUSIC_HOME_STORAGE_KEY, next ? '1' : '0');
+    } catch {
+      // Ignore storage errors
+    }
+  };
   const [ytmUrl, setYtmUrl] = useState('');
   const [ytmName, setYtmName] = useState('');
   const [ytmErr, setYtmErr] = useState<string | null>(null);
@@ -180,7 +230,7 @@ export const StreamingAppsPanel: React.FC<StreamingAppsPanelProps> = ({
     };
     const updated = [...googleAccounts, nextAccount];
     setGoogleAccounts(updated);
-    setActiveAccountId(nextAccount.id);
+    selectGoogleAccount(nextAccount.id);
     try {
       localStorage.setItem(GOOGLE_ACCOUNTS_STORAGE_KEY, JSON.stringify(updated));
     } catch {
@@ -199,7 +249,7 @@ export const StreamingAppsPanel: React.FC<StreamingAppsPanelProps> = ({
       .map((a, idx) => ({ ...a, authIndex: idx }));
     setGoogleAccounts(updated);
     if (activeAccountId === id && updated[0]) {
-      setActiveAccountId(updated[0].id);
+      selectGoogleAccount(updated[0].id);
     }
     try {
       localStorage.setItem(GOOGLE_ACCOUNTS_STORAGE_KEY, JSON.stringify(updated));
@@ -360,23 +410,43 @@ export const StreamingAppsPanel: React.FC<StreamingAppsPanelProps> = ({
           </a>
         </div>
 
-        {/* Preset & Saved Playlist Chips */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        {/* Preset & Saved Playlist Segmented Strip + Spotify Home */}
+        <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1 overflow-x-auto">
+          <button
+            type="button"
+            onClick={() => {
+              toggleSpotifyShowHome(!spotifyShowHome);
+              onStopRadio?.();
+            }}
+            className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+              spotifyShowHome
+                ? 'bg-[#1DB954] text-black shadow-sm'
+                : 'text-zinc-300 hover:bg-white/[0.06] hover:text-white'
+            }`}
+            title="Open Spotify Home Hub"
+          >
+            Spotify Home
+          </button>
+          <span className="h-4 w-px shrink-0 bg-white/10" aria-hidden="true" />
           {allSpotify.map((item) => {
-            const selected = activeSpotify.id === item.id;
+            const selected = !spotifyShowHome && activeSpotify.id === item.id;
             return (
-              <div key={item.id} className="inline-flex shrink-0 items-center">
+              <div
+                key={item.id}
+                className={`flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                  selected
+                    ? 'bg-[#1DB954]/20 text-[#1ed760]'
+                    : 'text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200'
+                }`}
+              >
                 <button
                   type="button"
                   onClick={() => {
+                    toggleSpotifyShowHome(false);
                     setActiveSpotify(item);
                     onStopRadio?.();
                   }}
-                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
-                    selected
-                      ? 'border-[#1DB954]/60 bg-[#1DB954]/20 text-[#1ed760]'
-                      : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white'
-                  } ${item.custom ? 'rounded-r-none border-r-0' : ''}`}
+                  className="cursor-pointer"
                 >
                   {item.name}
                 </button>
@@ -384,10 +454,11 @@ export const StreamingAppsPanel: React.FC<StreamingAppsPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => handleDeleteSpotify(item.id)}
-                    className="rounded-r-full border border-white/10 bg-white/[0.04] px-1.5 py-1 text-zinc-400 hover:bg-red-500/20 hover:text-red-300 cursor-pointer"
+                    className="rounded p-0.5 text-zinc-500 opacity-60 hover:bg-red-500/20 hover:text-red-300 hover:opacity-100 transition cursor-pointer"
                     aria-label={`Remove ${item.name}`}
+                    title={`Remove ${item.name}`}
                   >
-                    <Trash2 className="h-3 w-3" />
+                    <X className="h-3 w-3" />
                   </button>
                 )}
               </div>
@@ -395,17 +466,77 @@ export const StreamingAppsPanel: React.FC<StreamingAppsPanelProps> = ({
           })}
         </div>
 
-        {/* Embedded Dark Spotify Player */}
+        {/* Embedded Dark Spotify Player OR Interactive Spotify Home Hub */}
         <div className="overflow-hidden rounded-2xl border border-white/10 bg-zinc-950">
-          <iframe
-            title="Spotify Player"
-            src={embedSrc}
-            width="100%"
-            height={isCompact ? 152 : 232}
-            allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
-            loading="lazy"
-            className="border-0"
-          />
+          {spotifyShowHome ? (
+            <div
+              className={`flex flex-col justify-between bg-gradient-to-br from-[#1DB954]/15 via-zinc-950 to-black p-3 ${
+                isCompact ? 'h-[152px]' : 'h-[232px]'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-white">Spotify Home</div>
+                  <div className="truncate text-[10px] text-zinc-400">
+                    Select a playlist below or open the full Spotify web player
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onStopRadio?.();
+                    window.open(
+                      'https://open.spotify.com',
+                      'SpotifyHome',
+                      'width=1120,height=740,menubar=no,toolbar=no,status=no'
+                    );
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#1DB954] px-3 py-1.5 text-[11px] font-bold text-black hover:bg-[#1ed760] transition cursor-pointer shadow-lg"
+                >
+                  <span>Open Spotify Web</span>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5 overflow-y-auto py-1.5 pr-0.5">
+                {allSpotify.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      toggleSpotifyShowHome(false);
+                      setActiveSpotify(item);
+                      onStopRadio?.();
+                    }}
+                    className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-2 text-left hover:border-[#1DB954]/40 hover:bg-[#1DB954]/15 transition cursor-pointer"
+                  >
+                    <Music2 className="h-3.5 w-3.5 shrink-0 text-[#1DB954]" />
+                    <div className="min-w-0">
+                      <div className="truncate text-[11px] font-semibold text-white">
+                        {item.name}
+                      </div>
+                      <div className="truncate text-[9px] text-zinc-400">{item.subtitle}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              <div className="text-[10px] text-zinc-500">
+                Spotify blocks framing open.spotify.com directly — tap a mix above or Open Spotify Web.
+              </div>
+            </div>
+          ) : (
+            <iframe
+              key={embedSrc}
+              title="Spotify Player"
+              src={embedSrc}
+              width="100%"
+              height={isCompact ? 152 : 232}
+              allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture"
+              loading="lazy"
+              className="border-0"
+            />
+          )}
         </div>
 
         {/* Add Custom Spotify Playlist / Album / Track */}
@@ -484,39 +615,43 @@ export const StreamingAppsPanel: React.FC<StreamingAppsPanelProps> = ({
           </div>
         </div>
 
-        {/* Multi-Account Switcher */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        {/* Multi-Account Segmented Switcher */}
+        <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1 overflow-x-auto">
           {googleAccounts.map((acc) => {
             const isCurrent = acc.id === activeGoogleAccount?.id;
             return (
-              <div key={acc.id} className="inline-flex shrink-0 items-center">
+              <div
+                key={acc.id}
+                className={`group flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                  isCurrent
+                    ? 'bg-white/15 text-white shadow-sm'
+                    : 'text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200'
+                }`}
+              >
                 <button
                   type="button"
-                  onClick={() => setActiveAccountId(acc.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
-                    isCurrent
-                      ? 'border-white/40 bg-white text-black'
-                      : 'border-white/10 bg-white/[0.05] text-zinc-300 hover:bg-white/10 hover:text-white'
-                  } ${googleAccounts.length > 1 ? 'rounded-r-none border-r-0' : ''}`}
+                  onClick={() => selectGoogleAccount(acc.id)}
+                  className="flex items-center gap-1.5 cursor-pointer"
                   title={acc.email}
                 >
                   <span
                     className={`flex h-4 w-4 items-center justify-center rounded-full text-[9px] font-bold ${
-                      isCurrent ? 'bg-black text-white' : 'bg-rose-500/30 text-rose-200'
+                      isCurrent ? 'bg-rose-500 text-white' : 'bg-white/10 text-zinc-300'
                     }`}
                   >
                     {acc.name.slice(0, 1).toUpperCase()}
                   </span>
-                  <span>{acc.name}</span>
+                  <span className="max-w-[140px] truncate">{acc.name}</span>
                 </button>
                 {googleAccounts.length > 1 && (
                   <button
                     type="button"
                     onClick={() => handleRemoveGoogleAccount(acc.id)}
-                    className="rounded-r-full border border-white/10 bg-white/[0.04] px-1.5 py-1 text-zinc-400 hover:bg-red-500/20 hover:text-red-300 cursor-pointer"
+                    className="ml-0.5 rounded p-0.5 text-zinc-500 opacity-60 hover:bg-red-500/20 hover:text-red-300 hover:opacity-100 transition cursor-pointer"
                     aria-label={`Remove ${acc.name}`}
+                    title={`Remove ${acc.name}`}
                   >
-                    <Trash2 className="h-3 w-3" />
+                    <X className="h-3 w-3" />
                   </button>
                 )}
               </div>
@@ -524,23 +659,43 @@ export const StreamingAppsPanel: React.FC<StreamingAppsPanelProps> = ({
           })}
         </div>
 
-        {/* Saved & Default YouTube Music Presets */}
-        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+        {/* Saved & Default YouTube Music Presets + Homepage Strip */}
+        <div className="flex items-center gap-1 rounded-xl border border-white/10 bg-white/[0.03] p-1 overflow-x-auto">
+          <button
+            type="button"
+            onClick={() => {
+              toggleYtmShowHome(!ytmShowHome);
+              onStopRadio?.();
+            }}
+            className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
+              ytmShowHome
+                ? 'bg-rose-600 text-white shadow-sm'
+                : 'text-zinc-300 hover:bg-white/[0.06] hover:text-white'
+            }`}
+            title="Load YouTube Music Homepage in iframe"
+          >
+            YT Music Home
+          </button>
+          <span className="h-4 w-px shrink-0 bg-white/10" aria-hidden="true" />
           {allYtMusic.map((item) => {
-            const selected = activeYtMusic.id === item.id;
+            const selected = !ytmShowHome && activeYtMusic.id === item.id;
             return (
-              <div key={item.id} className="inline-flex shrink-0 items-center">
+              <div
+                key={item.id}
+                className={`flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition ${
+                  selected
+                    ? 'bg-rose-500/25 text-rose-200'
+                    : 'text-zinc-400 hover:bg-white/[0.06] hover:text-zinc-200'
+                }`}
+              >
                 <button
                   type="button"
                   onClick={() => {
+                    toggleYtmShowHome(false);
                     setActiveYtMusic(item);
                     onStopRadio?.();
                   }}
-                  className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold transition cursor-pointer ${
-                    selected
-                      ? 'border-rose-500/60 bg-rose-500/20 text-rose-200'
-                      : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white'
-                  } ${item.custom ? 'rounded-r-none border-r-0' : ''}`}
+                  className="cursor-pointer"
                 >
                   {item.name}
                 </button>
@@ -548,10 +703,11 @@ export const StreamingAppsPanel: React.FC<StreamingAppsPanelProps> = ({
                   <button
                     type="button"
                     onClick={() => handleDeleteYtMusic(item.id)}
-                    className="rounded-r-full border border-white/10 bg-white/[0.04] px-1.5 py-1 text-zinc-400 hover:bg-red-500/20 hover:text-red-300 cursor-pointer"
+                    className="rounded p-0.5 text-zinc-500 opacity-60 hover:bg-red-500/20 hover:text-red-300 hover:opacity-100 transition cursor-pointer"
                     aria-label={`Remove ${item.name}`}
+                    title={`Remove ${item.name}`}
                   >
-                    <Trash2 className="h-3 w-3" />
+                    <X className="h-3 w-3" />
                   </button>
                 )}
               </div>
@@ -559,20 +715,75 @@ export const StreamingAppsPanel: React.FC<StreamingAppsPanelProps> = ({
           })}
         </div>
 
-        {/* Embedded Player */}
+        {/* Embedded Player OR Interactive YT Music Home Hub (avoids X-Frame-Options block) */}
         <div
-          className={`w-full overflow-hidden rounded-2xl border border-white/10 bg-black ${
+          className={`relative w-full overflow-hidden rounded-2xl border border-white/10 bg-black ${
             isCompact ? 'h-[160px]' : 'h-[210px]'
           }`}
         >
-          <iframe
-            key={ytmEmbedSrc}
-            title={`YouTube Music — ${activeYtMusic.name}`}
-            src={ytmEmbedSrc}
-            allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-            allowFullScreen
-            className="h-full w-full border-0"
-          />
+          {ytmShowHome ? (
+            <div className="flex h-full flex-col justify-between bg-gradient-to-br from-rose-950/35 via-zinc-950 to-black p-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-white">YouTube Music Home</div>
+                  <div className="truncate text-[10px] text-zinc-400">
+                    Signed-in account: {activeGoogleAccount?.name ?? 'Primary'} ({activeGoogleAccount?.email})
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onStopRadio?.();
+                    window.open(
+                      ytmAuthUrl,
+                      'YTMusicHome',
+                      'width=1120,height=740,menubar=no,toolbar=no,status=no'
+                    );
+                  }}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-rose-500 transition cursor-pointer shadow-lg"
+                >
+                  <span>Open YT Music App</span>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1.5 overflow-y-auto py-1.5 pr-0.5">
+                {allYtMusic.map((item) => (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => {
+                      toggleYtmShowHome(false);
+                      setActiveYtMusic(item);
+                      onStopRadio?.();
+                    }}
+                    className="flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-2 text-left hover:border-rose-500/40 hover:bg-rose-500/15 transition cursor-pointer"
+                  >
+                    <Disc3 className="h-3.5 w-3.5 shrink-0 text-rose-400" />
+                    <div className="min-w-0">
+                      <div className="truncate text-[11px] font-semibold text-white">
+                        {item.name}
+                      </div>
+                      <div className="truncate text-[9px] text-zinc-400">{item.subtitle}</div>
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              <div className="text-[10px] text-zinc-500">
+                Google blocks framing music.youtube.com in browsers — tap a mix above or Open YT Music App.
+              </div>
+            </div>
+          ) : (
+            <iframe
+              key={ytmEmbedSrc}
+              title={`YouTube Music — ${activeYtMusic.name}`}
+              src={ytmEmbedSrc}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+              allowFullScreen
+              className="h-full w-full border-0"
+            />
+          )}
         </div>
 
         {/* Paste music.youtube.com URL */}

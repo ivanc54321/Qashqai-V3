@@ -13,6 +13,7 @@ function createWindow() {
     backgroundColor: '#000000',
     autoHideMenuBar: true,
     webPreferences: {
+      partition: 'persist:qashqai',
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
@@ -35,10 +36,15 @@ app.whenReady().then(() => {
   // Keep display awake for in-car Windows tablet / car PC usage
   wakeBlockerId = powerSaveBlocker.start('prevent-display-sleep');
 
-  // Allow GPS, camera (Reverse Assist), and audio/media inside the dashboard
-  session.defaultSession.setPermissionRequestHandler((_webContents, permission, callback) => {
+  // Persist cookies/storage and allow GPS, camera (Reverse Assist), and audio/media
+  const persistSession = session.fromPartition('persist:qashqai');
+  persistSession.setPermissionRequestHandler((_webContents, permission, callback) => {
     const allowed = ['geolocation', 'media', 'mediaKeySystem', 'fullscreen', 'notifications'];
     callback(allowed.includes(permission));
+  });
+
+  app.on('before-quit', () => {
+    persistSession.cookies.flushStore().catch(() => {});
   });
 
   createWindow();

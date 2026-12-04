@@ -57,6 +57,17 @@
   backdrop-filter: blur(10px);
 }
 
+[data-theme="volt"] {
+  --bg-canvas: #08080a;
+  --accent-volt: #e8f500;
+}
+
+.volt-card {
+  background: linear-gradient(180deg, rgba(30, 30, 34, 0.92) 0%, rgba(18, 18, 21, 0.96) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.65);
+}
+
 html,
 body,
 #root {
