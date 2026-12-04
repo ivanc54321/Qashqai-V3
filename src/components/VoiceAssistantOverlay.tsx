@@ -7,6 +7,7 @@ import {
   X,
   Send,
   Volume2,
+  VolumeX,
   Check,
   Radio,
 } from 'lucide-react';
@@ -14,6 +15,7 @@ import {
   processVoiceCommand,
   speakReply,
   stopSpeaking,
+  setVoiceMuted,
   GEMINI_KEY_STORAGE,
   WAKE_WORD_STORAGE,
   type AssistantContext,
@@ -454,6 +456,25 @@ export const VoiceAssistantOverlay: React.FC<VoiceAssistantOverlayProps> = ({
             </div>
 
             <div className="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  setVoiceMuted(true);
+                  stopSpeaking();
+                  onDuckAudio(false);
+                  if (status === 'speaking') setStatus('idle');
+                }}
+                className={`flex items-center gap-1 rounded-full border px-2 py-1 text-[10px] font-semibold transition cursor-pointer ${
+                  status === 'speaking'
+                    ? 'border-red-400/50 bg-red-500/20 text-red-200 hover:bg-red-500/30'
+                    : 'border-white/10 bg-white/5 text-zinc-400 hover:text-white'
+                }`}
+                title="Stop AI Voice"
+                aria-label="Stop AI Voice"
+              >
+                <VolumeX className="h-3 w-3" />
+                <span className="hidden sm:inline">Stop Voice</span>
+              </button>
               <button
                 type="button"
                 onClick={handleToggleWakeWord}

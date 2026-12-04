@@ -23,10 +23,19 @@ import {
   Wrench,
   Sparkles,
   X,
+  Bluetooth,
+  Wifi,
+  Fuel,
+  Palette,
+  Menu,
+  PanelRightClose,
+  PanelRightOpen,
 } from 'lucide-react';
 import { CarScene, type CarHotspotState, type CameraPreset, type LayoutMode } from './components/CarScene';
 import { MenuStrip, type TabKey, type MediaMode } from './components/MenuStrip';
+import { ObsidianLuxeCockpit } from './components/ObsidianLuxeCockpit';
 import { VoiceAssistantOverlay } from './components/VoiceAssistantOverlay';
+import { loadStoredTheme, THEME_STORAGE_KEY, type DashboardTheme } from './types/theme';
 import { MobileLandingOverlay } from './components/MobileLandingOverlay';
 import type { CabinCamControlApi } from './components/CabinCamPanel';
 import type { DetectedGesture } from './utils/cabinVision';
@@ -81,11 +90,6 @@ const SECTION_LABELS: Record<TabKey, string> = {
   camera: 'Cabin Cam',
   about: 'DriveSmart',
 };
-
-const FULL_VISUALIZER_BARS = [
-  42, 74, 58, 92, 48, 84, 66, 98, 54, 78, 62, 88, 44, 72, 95, 60, 82, 50,
-  76, 90, 56, 86, 68, 100, 52, 80, 64, 90, 46, 74, 88, 58, 70, 94, 50, 66,
-];
 
 interface DockExpandButtonProps {
   label: string;
@@ -166,6 +170,26 @@ export function App() {
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('overview');
   const [presetTrigger, setPresetTrigger] = useState<number>(1);
   const [menuCollapsed, setMenuCollapsed] = useState<boolean>(true);
+  const [classicDrawerOpen, setClassicDrawerOpen] = useState<boolean>(false);
+  const [classicNow, setClassicNow] = useState<Date>(() => new Date());
+  const [theme, setTheme] = useState<DashboardTheme>(loadStoredTheme);
+
+  useEffect(() => {
+    const id = setInterval(() => setClassicNow(new Date()), 15000);
+    return () => clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage errors
+    }
+  }, [theme]);
+
+  const handleToggleTheme = useCallback(() => {
+    setTheme((t) => (t === 'obsidian-luxe' ? 'classic' : 'obsidian-luxe'));
+  }, []);
 
   // Tesla-style driving HUD state
   const [gear, setGear] = useState<Gear>('D');
@@ -457,14 +481,81 @@ export function App() {
   const showLaneLines =
     activeTab !== 'interior' && activeTab !== 'carInfo' && (gear === 'D' || activeTab === 'navigation');
 
+  const isLuxe = theme === 'obsidian-luxe';
+
+  const menuStripNode = (
+    <MenuStrip
+      activeTab={activeTab}
+      onSelectTab={handleSelectTab}
+      hotspotState={hotspotState}
+      onToggleHotspot={handleToggleHotspot}
+      isCollapsed={menuCollapsed}
+      onToggleCollapse={() => setMenuCollapsed((c) => !c)}
+      volume={volume}
+      onChangeVolume={setVolume}
+      onRadioLiveChange={setRadioLive}
+      onMediaStateChange={(label, playing) => {
+        setNowPlayingLabel(label);
+        setIsAudioPlaying(playing);
+      }}
+      onRegisterMiniPlayToggle={(fn) => {
+        toggleMiniPlayRef.current = fn;
+      }}
+      onRegisterJumpToCoords={(fn) => {
+        jumpToParkedRef.current = fn;
+      }}
+      onRegisterPlayStation={(fn) => {
+        playStationRef.current = fn;
+      }}
+      onRegisterNavigateTo={(fn) => {
+        navigateToRef.current = fn;
+      }}
+      onRegisterSkipMedia={(fn) => {
+        skipMediaRef.current = fn;
+      }}
+      onRegisterOpenMediaMode={(fn) => {
+        openMediaModeRef.current = fn;
+      }}
+      gpsCoords={gpsActive ? gpsCoords : null}
+      isOverSpeed={isOverSpeed}
+      nearestCamera={nearestCamera}
+      speedLimit={activeCameraLimit}
+      parkedPin={parkedPin}
+      onSaveParkedPin={saveParkedLocation}
+      layoutMode={layoutMode}
+      gear={gear}
+      speedMph={displayedSpeed}
+      cabinCamActive={cabinCamActive}
+      interiorBgUrl={interiorBgUrl}
+      onSelectInteriorBg={setInteriorBgUrl}
+      activeDashHotspotId={activeDashHotspotId}
+      onSelectDashHotspot={setActiveDashHotspotId}
+      activeEngineHotspotId={activeEngineHotspotId}
+      onSelectEngineHotspot={setActiveEngineHotspotId}
+      onCabinCamActiveChange={setCabinCamActive}
+      onCabinGesture={handleCabinGesture}
+      onAutoNightDim={setNightDim}
+      onFatigueAlert={() => setFatigueBannerOpen(true)}
+      onRegisterCabinCamControl={(api) => {
+        cabinCamApiRef.current = api;
+      }}
+      theme={theme}
+      onToggleTheme={handleToggleTheme}
+    />
+  );
+
   return (
-    <div className="relative h-screen w-screen overflow-hidden bg-black font-sans select-none">
+    <div
+      data-theme={theme}
+      className="relative h-screen w-screen overflow-hidden bg-black font-sans select-none"
+    >
       {/* Pure dark studio spotlight atmosphere */}
       <div
         className="pointer-events-none fixed inset-0"
         style={{
-          background:
-            'radial-gradient(ellipse 52% 62% at 24% 20%, rgba(186, 210, 235, 0.14) 0%, rgba(15, 23, 42, 0.22) 42%, rgba(2, 3, 5, 0.94) 78%, #000000 100%)',
+          background: isLuxe
+            ? 'radial-gradient(ellipse 60% 60% at 50% 42%, rgba(212, 180, 131, 0.1) 0%, rgba(16, 15, 13, 0.72) 55%, #000000 100%)'
+            : 'radial-gradient(ellipse 52% 62% at 24% 20%, rgba(186, 210, 235, 0.14) 0%, rgba(15, 23, 42, 0.22) 42%, rgba(2, 3, 5, 0.94) 78%, #000000 100%)',
         }}
       />
 
@@ -473,23 +564,32 @@ export function App() {
         className={`relative z-10 h-full w-full ${
           showMobileLanding
             ? 'pb-0'
-            : layoutMode === 'horizontal-mobile'
-              ? 'pb-11'
-              : layoutMode === 'vertical-mobile'
-                ? 'pb-12'
-                : 'pb-14'
+            : isLuxe
+              ? 'pb-24'
+              : layoutMode === 'horizontal-mobile'
+                ? 'pb-11'
+                : layoutMode === 'vertical-mobile'
+                  ? 'pb-12'
+                  : 'pb-14'
         }`}
       >
-        <section className="absolute inset-0 z-10">
+        <section
+          className={`absolute z-10 transition-all duration-300 ${
+            isLuxe && !showMobileLanding && menuCollapsed
+              ? 'top-9 bottom-4 left-[34%] right-3 sm:left-[58%] sm:right-5'
+              : 'inset-0'
+          }`}
+        >
           <CarScene
             hotspotState={hotspotState}
             onToggleHotspot={handleToggleHotspot}
             cameraPreset={showMobileLanding ? 'landing' : cameraPreset}
             presetTrigger={presetTrigger}
             menuCollapsed={menuCollapsed}
-            showLaneLines={showLaneLines && !showMobileLanding}
+            showLaneLines={showLaneLines && !showMobileLanding && !(isLuxe && menuCollapsed)}
             layoutMode={layoutMode}
             cinematicMusicMode={activeTab === 'media' && isAudioPlaying && !showMobileLanding}
+            theme={theme}
           />
           {activeTab === 'interior' && !showMobileLanding && (
             <div className="pointer-events-none absolute inset-0 z-10 bg-black">
@@ -569,8 +669,8 @@ export function App() {
 
         {/* Driving HUD Overlay (Speed Camera Radar & Reverse Assist) */}
         <section
-          className={`pointer-events-none absolute top-0 left-0 z-20 flex flex-col items-center transition-all duration-300 ${
-            showMobileLanding ? 'hidden' : ''
+          className={`pointer-events-none absolute top-9 left-0 z-20 flex flex-col items-center transition-all duration-300 ${
+            showMobileLanding || (isLuxe && gear !== 'R') ? 'hidden' : ''
           } ${
             layoutMode === 'vertical-mobile'
               ? 'w-full pt-2 px-3'
@@ -672,95 +772,150 @@ export function App() {
           )}
         </section>
 
-        {/* Infotainment Panel (Split-screen right on landscape, bottom 62% on portrait, or compact icon dock) */}
-        <section
-          className={`pointer-events-none absolute z-20 flex flex-col transition-all duration-300 ${
-            showMobileLanding ? 'hidden' : ''
-          } ${
-            (activeTab === 'carInfo' || activeTab === 'engine') && !menuCollapsed
-              ? 'top-0 inset-x-0 p-2 lg:p-3'
-              : layoutMode === 'vertical-mobile'
-                ? menuCollapsed
-                  ? 'bottom-12 right-0 w-auto justify-end p-2'
-                  : 'inset-x-0 top-[38%] bottom-12 justify-stretch p-2'
-                : layoutMode === 'horizontal-mobile'
-                  ? menuCollapsed
-                    ? `top-0 bottom-11 ${activeTab === 'interior' ? 'left-0' : 'right-0'} w-auto justify-center p-2`
-                    : `top-0 ${activeTab === 'media' ? 'bottom-[110px]' : 'bottom-11'} ${activeTab === 'interior' ? 'left-0 w-[52%]' : 'right-0 w-[65%]'} justify-stretch p-2`
-                  : menuCollapsed
-                    ? `top-0 bottom-14 ${activeTab === 'interior' ? 'left-0' : 'right-0'} w-auto justify-center p-3 lg:p-4`
-                    : `top-0 ${activeTab === 'media' ? 'bottom-[118px]' : 'bottom-14'} ${activeTab === 'interior' ? 'left-0 w-[44%] max-w-[520px]' : 'right-0 w-[62%] max-w-[820px]'} justify-stretch p-3 lg:p-4`
-          }`}
-        >
-          <div
-            className={`pointer-events-auto ${
+        {/* Classic Thin Full-Width Top Status Bar (Obsidian-style, no duplicate nav tabs) */}
+        {!isLuxe && !showMobileLanding && (
+          <header className="fixed top-0 inset-x-0 z-30 flex h-9 items-center justify-between border-b border-white/10 bg-black/80 px-3 sm:px-5 backdrop-blur-xl text-xs text-zinc-200">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <span className="font-semibold tabular-nums text-white whitespace-nowrap">
+                {classicNow.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}
+              </span>
+              <span className="hidden sm:inline text-zinc-400 whitespace-nowrap">
+                {classicNow.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
+              </span>
+              <span className="inline-flex items-center gap-1 font-semibold text-emerald-400 shrink-0">
+                <Fuel className="h-3.5 w-3.5" />
+                76%
+              </span>
+              <span className="hidden md:inline font-semibold tracking-wide text-white truncate">
+                NISSAN QASHQAI
+              </span>
+              <span className="hidden sm:inline rounded bg-[#facc15] px-1.5 py-0.5 text-[10px] font-black tracking-wider text-zinc-950 shrink-0">
+                WG62 HJC
+              </span>
+            </div>
+
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-baseline gap-1 whitespace-nowrap">
+                <span className={`font-semibold tabular-nums ${isOverSpeed ? 'text-red-400' : 'text-white'}`}>
+                  {displayedSpeed}
+                </span>
+                <span className="text-[9px] font-medium uppercase tracking-widest text-zinc-400">mph</span>
+              </div>
+              <Bluetooth className="hidden sm:block h-3.5 w-3.5 text-sky-400" />
+              <Wifi className="hidden sm:block h-3.5 w-3.5 text-zinc-300" />
+              <span className="hidden sm:inline text-[11px] text-zinc-400">11°C</span>
+              <button
+                type="button"
+                onClick={handleToggleTheme}
+                className="flex h-6 items-center gap-1 rounded-lg border border-white/15 bg-white/[0.08] px-2 text-[10px] font-semibold text-zinc-200 hover:bg-white/15 hover:text-white transition cursor-pointer"
+                aria-label="Switch UI Theme"
+                title="Switch to Obsidian Luxe Theme"
+              >
+                <Palette className="h-3 w-3" />
+                <span>Classic</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectTab(activeTab === 'about' ? 'overview' : 'about')}
+                className={`flex h-6 w-6 items-center justify-center rounded-lg border transition cursor-pointer ${
+                  activeTab === 'about' && !menuCollapsed
+                    ? 'border-sky-400/50 bg-sky-500/25 text-sky-200'
+                    : 'border-white/10 bg-white/[0.06] text-zinc-300 hover:bg-white/15 hover:text-white'
+                }`}
+                aria-label="About DriveSmart"
+                title="About DriveSmart"
+              >
+                <Info className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => setMenuCollapsed((c) => !c)}
+                className="flex h-6 w-6 items-center justify-center rounded-lg border border-white/10 bg-white/[0.06] text-zinc-300 hover:bg-white/15 hover:text-white transition cursor-pointer"
+                aria-label={menuCollapsed ? 'Expand side panel' : 'Minimize side panel'}
+                title={menuCollapsed ? 'Expand Panel' : 'Minimize Panel'}
+              >
+                {menuCollapsed ? <PanelRightOpen className="h-3.5 w-3.5" /> : <PanelRightClose className="h-3.5 w-3.5" />}
+              </button>
+            </div>
+          </header>
+        )}
+
+        {/* Infotainment Panel (Classic Split-screen OR Hidden Audio Host in Luxe Bento Home) */}
+        {isLuxe && !showMobileLanding ? (
+          menuCollapsed ? (
+            <div className="hidden" aria-hidden="true">
+              {menuStripNode}
+            </div>
+          ) : null
+        ) : (
+          <section
+            className={`pointer-events-none absolute z-20 flex flex-col transition-all duration-300 ${
+              showMobileLanding ? 'hidden' : ''
+            } ${
               (activeTab === 'carInfo' || activeTab === 'engine') && !menuCollapsed
-                ? 'h-auto'
-                : 'h-full max-h-full overflow-y-auto'
+                ? 'top-9 inset-x-0 p-2 lg:p-3'
+                : layoutMode === 'vertical-mobile'
+                  ? menuCollapsed
+                    ? 'bottom-12 right-0 w-auto justify-end p-2'
+                    : 'inset-x-0 top-[38%] bottom-12 justify-stretch p-2'
+                  : layoutMode === 'horizontal-mobile'
+                    ? menuCollapsed
+                      ? `top-9 bottom-11 ${activeTab === 'interior' ? 'left-0' : 'right-0'} w-auto justify-center p-2`
+                      : `top-9 bottom-11 ${activeTab === 'interior' ? 'left-0 w-[52%]' : 'right-0 w-[65%]'} justify-stretch p-2`
+                    : menuCollapsed
+                      ? `top-9 bottom-14 ${activeTab === 'interior' ? 'left-0' : 'right-0'} w-auto justify-center p-3 lg:p-4`
+                      : `top-9 bottom-14 ${activeTab === 'interior' ? 'left-0 w-[44%] max-w-[520px]' : 'right-0 w-[62%] max-w-[820px]'} justify-stretch p-3 lg:p-4`
             }`}
           >
-            <MenuStrip
-              activeTab={activeTab}
-              onSelectTab={handleSelectTab}
-              hotspotState={hotspotState}
-              onToggleHotspot={handleToggleHotspot}
-              isCollapsed={menuCollapsed}
-              onToggleCollapse={() => setMenuCollapsed((c) => !c)}
-              volume={volume}
-              onChangeVolume={setVolume}
-              onRadioLiveChange={setRadioLive}
-              onMediaStateChange={(label, playing) => {
-                setNowPlayingLabel(label);
-                setIsAudioPlaying(playing);
-              }}
-              onRegisterMiniPlayToggle={(fn) => {
-                toggleMiniPlayRef.current = fn;
-              }}
-              onRegisterJumpToCoords={(fn) => {
-                jumpToParkedRef.current = fn;
-              }}
-              onRegisterPlayStation={(fn) => {
-                playStationRef.current = fn;
-              }}
-              onRegisterNavigateTo={(fn) => {
-                navigateToRef.current = fn;
-              }}
-              onRegisterSkipMedia={(fn) => {
-                skipMediaRef.current = fn;
-              }}
-              onRegisterOpenMediaMode={(fn) => {
-                openMediaModeRef.current = fn;
-              }}
-              gpsCoords={gpsActive ? gpsCoords : null}
-              isOverSpeed={isOverSpeed}
-              nearestCamera={nearestCamera}
-              speedLimit={activeCameraLimit}
-              parkedPin={parkedPin}
-              onSaveParkedPin={saveParkedLocation}
-              layoutMode={layoutMode}
-              gear={gear}
-              speedMph={displayedSpeed}
-              cabinCamActive={cabinCamActive}
-              interiorBgUrl={interiorBgUrl}
-              onSelectInteriorBg={setInteriorBgUrl}
-              activeDashHotspotId={activeDashHotspotId}
-              onSelectDashHotspot={setActiveDashHotspotId}
-              activeEngineHotspotId={activeEngineHotspotId}
-              onSelectEngineHotspot={setActiveEngineHotspotId}
-              onCabinCamActiveChange={setCabinCamActive}
-              onCabinGesture={handleCabinGesture}
-              onAutoNightDim={setNightDim}
-              onFatigueAlert={() => setFatigueBannerOpen(true)}
-              onRegisterCabinCamControl={(api) => {
-                cabinCamApiRef.current = api;
-              }}
-            />
-          </div>
-        </section>
+            <div
+              className={`pointer-events-auto ${
+                (activeTab === 'carInfo' || activeTab === 'engine') && !menuCollapsed
+                  ? 'h-auto'
+                  : 'h-full max-h-full overflow-y-auto'
+              }`}
+            >
+              {menuStripNode}
+            </div>
+          </section>
+        )}
       </main>
 
-      {/* Gemini AI Minimalist Bottom Text Overlay */}
-      {geminiPrompt && !showMobileLanding && !assistantOpen && (
+      {/* Obsidian Luxe Bento Cockpit */}
+      {isLuxe && !showMobileLanding && (
+        <ObsidianLuxeCockpit
+          activeTab={activeTab}
+          onSelectTab={handleSelectTab}
+          menuCollapsed={menuCollapsed}
+          onReturnToBentoHome={() => {
+            setActiveTab('overview');
+            setMenuCollapsed(true);
+            setCameraPreset('overview');
+            setPresetTrigger((n) => n + 1);
+          }}
+          driverTemp={driverTemp}
+          onChangeDriverTemp={setDriverTemp}
+          passengerTemp={passengerTemp}
+          onChangePassengerTemp={setPassengerTemp}
+          nowPlayingLabel={nowPlayingLabel}
+          isAudioPlaying={isAudioPlaying}
+          onTogglePlay={() => toggleMiniPlayRef.current?.()}
+          onSkipMedia={(dir) => {
+            skipMediaRef.current?.(dir);
+          }}
+          cabinCamActive={cabinCamActive}
+          radioLive={radioLive}
+          assistantOpen={assistantOpen}
+          onToggleAssistant={() => setAssistantOpen((o) => !o)}
+          theme={theme}
+          onToggleTheme={handleToggleTheme}
+          layoutMode={layoutMode}
+        >
+          {!menuCollapsed ? menuStripNode : null}
+        </ObsidianLuxeCockpit>
+      )}
+
+      {/* Gemini AI Minimalist Bottom Text Overlay (Classic only) */}
+      {!isLuxe && geminiPrompt && !showMobileLanding && !assistantOpen && (
         <div
           className={`fixed left-3 sm:left-4 z-35 flex items-center gap-2 rounded-full border border-white/10 bg-black/55 px-3 py-1.5 backdrop-blur-md shadow-lg ${
             activeTab === 'media'
@@ -933,125 +1088,183 @@ export function App() {
         />
       )}
 
-      {/* Full-Width Bottom Apple-Style Audio Visualizer (Media Mode) */}
-      {activeTab === 'media' && !showMobileLanding && (
+      {/* Classic Slide-Up Burger Drawer (Lights, Doors, Trunk, Heated Seats, Interior, Engine, Mini Player & Volume) */}
+      {!isLuxe && !showMobileLanding && (
         <div
-          className="pointer-events-none fixed inset-x-3 sm:inset-x-4 bottom-13 sm:bottom-15 z-25 flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-black/75 px-4 py-2.5 backdrop-blur-2xl shadow-2xl"
-          aria-label="Audio Visualizer"
+          className={`fixed inset-x-0 z-30 overflow-hidden transition-all duration-300 ease-out ${
+            layoutMode === 'horizontal-mobile'
+              ? 'bottom-11'
+              : layoutMode === 'vertical-mobile'
+                ? 'bottom-12'
+                : 'bottom-14'
+          } ${classicDrawerOpen ? 'max-h-36 opacity-100' : 'max-h-0 opacity-0 pointer-events-none'}`}
         >
-          <div className="min-w-0 max-w-[38%] sm:max-w-[32%] shrink-0">
-            <div className="text-[10px] font-semibold uppercase tracking-wider text-zinc-400">
-              {isAudioPlaying ? 'Now Playing' : 'Visualizer'}
-            </div>
-            <div className="truncate text-xs font-medium text-zinc-100">{nowPlayingLabel}</div>
-          </div>
-          <div className="flex h-8 flex-1 items-end justify-between gap-[3px]" aria-hidden="true">
-            {FULL_VISUALIZER_BARS.map((heightPct, idx) => (
-              <span
-                key={idx}
-                className={`w-[3px] rounded-full transition-all duration-300 ${
-                  isAudioPlaying ? 'apple-eq-bar bg-white/80' : 'bg-white/20'
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-black/90 px-3 sm:px-5 py-2.5 backdrop-blur-2xl shadow-[0_-16px_40px_rgba(0,0,0,0.85)]">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => handleToggleHotspot('headlights')}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                  hotspotState.headlights
+                    ? 'border-white/35 bg-white/20 text-white'
+                    : 'border-white/10 bg-white/[0.04] text-zinc-400 hover:text-white'
                 }`}
-                style={{
-                  height: isAudioPlaying ? `${heightPct}%` : '22%',
-                  animationDelay: `${(idx % 9) * 95}ms`,
+              >
+                <Lightbulb className="h-3.5 w-3.5" />
+                <span>Lights</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleToggleHotspot('doorsOpen')}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                  hotspotState.doorsOpen
+                    ? 'border-white/35 bg-white/20 text-white'
+                    : 'border-white/10 bg-white/[0.04] text-zinc-400 hover:text-white'
+                }`}
+              >
+                <DoorOpen className="h-3.5 w-3.5" />
+                <span>Doors</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleToggleHotspot('trunkOpen')}
+                className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                  hotspotState.trunkOpen
+                    ? 'border-white/35 bg-white/20 text-white'
+                    : 'border-white/10 bg-white/[0.04] text-zinc-400 hover:text-white'
+                }`}
+              >
+                <PackageOpen className="h-3.5 w-3.5" />
+                <span>Trunk</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setDriverSeatHeat((s) => !s)}
+                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                  driverSeatHeat
+                    ? 'border-orange-400/40 bg-orange-500/20 text-orange-300'
+                    : 'border-white/10 bg-white/[0.04] text-zinc-400 hover:text-white'
+                }`}
+              >
+                <Flame className="h-3.5 w-3.5" />
+                <span>L Seat</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setPassengerSeatHeat((s) => !s)}
+                className={`inline-flex items-center gap-1 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold transition cursor-pointer ${
+                  passengerSeatHeat
+                    ? 'border-orange-400/40 bg-orange-500/20 text-orange-300'
+                    : 'border-white/10 bg-white/[0.04] text-zinc-400 hover:text-white'
+                }`}
+              >
+                <Flame className="h-3.5 w-3.5" />
+                <span>R Seat</span>
+              </button>
+            </div>
+
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => {
+                  handleSelectTab('interior');
+                  setClassicDrawerOpen(false);
                 }}
-              />
-            ))}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-1.5 text-[11px] font-semibold text-zinc-200 hover:bg-white/10 transition cursor-pointer"
+              >
+                <Gauge className="h-3.5 w-3.5" />
+                <span>Interior</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  handleSelectTab('engine');
+                  setClassicDrawerOpen(false);
+                }}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-1.5 text-[11px] font-semibold text-zinc-200 hover:bg-white/10 transition cursor-pointer"
+              >
+                <Wrench className="h-3.5 w-3.5" />
+                <span>Engine</span>
+              </button>
+
+              {/* Mini Player & Volume inside Drawer */}
+              <div className="flex items-center gap-1.5 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-1">
+                <button
+                  type="button"
+                  onClick={() => toggleMiniPlayRef.current?.()}
+                  className="flex h-5 w-5 items-center justify-center rounded-full bg-white text-black hover:scale-105 transition cursor-pointer"
+                  aria-label="Mini player play or pause"
+                >
+                  {isAudioPlaying ? <Pause className="h-2.5 w-2.5 fill-current" /> : <Play className="h-2.5 w-2.5 fill-current ml-0.5" />}
+                </button>
+                <span className="max-w-[96px] truncate text-[11px] font-medium text-zinc-200">{nowPlayingLabel}</span>
+                <button
+                  type="button"
+                  onClick={() => setVolume((v) => Math.max(0, v - 10))}
+                  className="p-0.5 text-zinc-400 hover:text-white cursor-pointer"
+                  aria-label="Volume down"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVolume((v) => (v === 0 ? 75 : 0))}
+                  className="p-0.5 text-zinc-200 hover:text-white cursor-pointer"
+                  aria-label="Mute toggle"
+                >
+                  {volume === 0 ? <VolumeX className="h-3.5 w-3.5" /> : <Volume2 className="h-3.5 w-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVolume((v) => Math.min(100, v + 10))}
+                  className="p-0.5 text-zinc-400 hover:text-white cursor-pointer"
+                  aria-label="Volume up"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
 
-      {/* Bottom Tesla-Style Infotainment Dock Bar */}
+      {/* Clean Obsidian-Style Bottom Dock Bar (Classic Theme) */}
       <footer
         className={`fixed inset-x-0 bottom-0 z-30 flex items-center justify-between border-t border-white/10 bg-black/85 backdrop-blur-xl text-zinc-200 ${
-          showMobileLanding ? 'hidden' : ''
+          showMobileLanding || isLuxe ? 'hidden' : ''
         } ${
           layoutMode === 'horizontal-mobile'
-            ? 'h-11 px-2.5'
+            ? 'h-11 px-3'
             : layoutMode === 'vertical-mobile'
-              ? 'h-12 px-2'
-              : 'h-14 px-3 sm:px-4'
+              ? 'h-12 px-2.5'
+              : 'h-14 px-4 sm:px-6'
         }`}
       >
         {/* Driver Climate */}
-        <div className="flex items-center gap-1.5 shrink-0">
-          <div className="flex items-center gap-0.5">
-            <button
-              type="button"
-              onClick={() => setDriverTemp((t) => Math.max(16, Number((t - 0.5).toFixed(1))))}
-              className="p-1 text-zinc-400 hover:text-white transition cursor-pointer"
-              aria-label="Decrease driver temperature"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span
-              className={`text-center font-semibold tabular-nums text-white ${
-                layoutMode === 'vertical-mobile' ? 'w-9 text-xs' : 'w-11 text-sm'
-              }`}
-            >
-              {driverTemp.toFixed(1)}°
-            </span>
-            <button
-              type="button"
-              onClick={() => setDriverTemp((t) => Math.min(28, Number((t + 0.5).toFixed(1))))}
-              className="p-1 text-zinc-400 hover:text-white transition cursor-pointer"
-              aria-label="Increase driver temperature"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
+        <div className="flex items-center gap-0.5 shrink-0">
           <button
             type="button"
-            onClick={() => setDriverSeatHeat((s) => !s)}
-            className={`hidden sm:flex h-8 w-8 items-center justify-center rounded-xl transition cursor-pointer ${
-              driverSeatHeat ? 'bg-orange-500/20 text-orange-400' : 'text-zinc-400 hover:text-white'
-            }`}
-            title="Driver Heated Seat"
+            onClick={() => setDriverTemp((t) => Math.max(16, Number((t - 0.5).toFixed(1))))}
+            className="p-1 text-zinc-400 hover:text-white transition cursor-pointer"
+            aria-label="Decrease driver temperature"
           >
-            <Flame className="h-4 w-4" />
+            <ChevronLeft className="h-3.5 w-3.5" />
+          </button>
+          <span className="w-10 text-center text-xs sm:text-sm font-semibold tabular-nums text-white">
+            {driverTemp.toFixed(1)}°
+          </span>
+          <button
+            type="button"
+            onClick={() => setDriverTemp((t) => Math.min(28, Number((t + 0.5).toFixed(1))))}
+            className="p-1 text-zinc-400 hover:text-white transition cursor-pointer"
+            aria-label="Increase driver temperature"
+          >
+            <ChevronRight className="h-3.5 w-3.5" />
           </button>
         </div>
 
-        {/* Center Quick Car, Tabs & Persistent Mini Media Player */}
-        <div className="flex items-center gap-1 sm:gap-1.5">
-          {layoutMode !== 'vertical-mobile' && (
-            <>
-              <DockExpandButton
-                label="Lights"
-                ariaLabel="Dock Lights"
-                title="Toggle Headlights"
-                active={hotspotState.headlights}
-                activeClassName="bg-white/15 text-white"
-                onClick={() => handleToggleHotspot('headlights')}
-              >
-                <Lightbulb className="h-4 w-4 shrink-0" />
-              </DockExpandButton>
-              <DockExpandButton
-                label="Doors"
-                ariaLabel="Dock Doors"
-                title="Toggle Doors"
-                active={hotspotState.doorsOpen}
-                activeClassName="bg-white/15 text-white"
-                onClick={() => handleToggleHotspot('doorsOpen')}
-              >
-                <DoorOpen className="h-4 w-4 shrink-0" />
-              </DockExpandButton>
-              <DockExpandButton
-                label="Trunk"
-                ariaLabel="Dock Trunk"
-                title="Toggle Trunk"
-                active={hotspotState.trunkOpen}
-                activeClassName="bg-white/15 text-white"
-                onClick={() => handleToggleHotspot('trunkOpen')}
-              >
-                <PackageOpen className="h-4 w-4 shrink-0" />
-              </DockExpandButton>
-
-              <div className="h-5 w-px bg-white/10 mx-0.5" />
-            </>
-          )}
-
+        {/* Clean Centered Navigation Icons + Burger Slider Toggle */}
+        <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
           <DockExpandButton
             label="Overview"
             ariaLabel="Dock Overview"
@@ -1105,27 +1318,6 @@ export function App() {
             <Camera className="h-4 w-4 shrink-0" />
           </DockExpandButton>
           <DockExpandButton
-            label="Interior"
-            ariaLabel="Dock Interior"
-            title="Interior view"
-            active={activeTab === 'interior' && !menuCollapsed}
-            compact={layoutMode === 'vertical-mobile'}
-            onClick={() => handleSelectTab('interior')}
-          >
-            <Gauge className="h-4 w-4 shrink-0" />
-          </DockExpandButton>
-          <DockExpandButton
-            label="Engine"
-            ariaLabel="Dock Engine"
-            title="Engine view"
-            active={activeTab === 'engine' && !menuCollapsed}
-            compact={layoutMode === 'vertical-mobile'}
-            onClick={() => handleSelectTab('engine')}
-          >
-            <Wrench className="h-4 w-4 shrink-0" />
-          </DockExpandButton>
-
-          <DockExpandButton
             label="Voice AI"
             ariaLabel="Voice AI Assistant"
             title="Qashqai Voice AI Assistant"
@@ -1143,94 +1335,42 @@ export function App() {
             <Mic className="h-4 w-4 shrink-0" />
           </DockExpandButton>
 
-          {/* Persistent Mini Media Bar */}
-          <div className="hidden lg:flex items-center gap-2 ml-1 rounded-xl border border-white/10 bg-white/[0.05] px-2.5 py-1">
-            <button
-              type="button"
-              onClick={() => toggleMiniPlayRef.current?.()}
-              className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-black hover:scale-105 transition cursor-pointer"
-              aria-label="Mini player play or pause"
-            >
-              {isAudioPlaying ? (
-                <Pause className="h-3 w-3 fill-current" />
-              ) : (
-                <Play className="h-3 w-3 fill-current ml-0.5" />
-              )}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleSelectTab('media')}
-              className="max-w-[96px] truncate text-[11px] font-medium text-zinc-200 hover:text-white cursor-pointer"
-            >
-              {nowPlayingLabel}
-            </button>
-          </div>
-
-          <div className="hidden md:flex items-center gap-1 ml-1 pl-2 border-l border-white/10">
-            <button
-              type="button"
-              onClick={() => setVolume((v) => Math.max(0, v - 10))}
-              className="p-1 text-zinc-400 hover:text-white transition cursor-pointer"
-              aria-label="Volume down"
-            >
-              <ChevronLeft className="h-3.5 w-3.5" />
-            </button>
-            <button
-              type="button"
-              onClick={() => setVolume((v) => (v === 0 ? 75 : 0))}
-              className="p-1 text-zinc-200 hover:text-white transition cursor-pointer"
-              aria-label="Mute toggle"
-            >
-              {volume === 0 ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-            </button>
-            <button
-              type="button"
-              onClick={() => setVolume((v) => Math.min(100, v + 10))}
-              className="p-1 text-zinc-400 hover:text-white transition cursor-pointer"
-              aria-label="Volume up"
-            >
-              <ChevronRight className="h-3.5 w-3.5" />
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setClassicDrawerOpen((o) => !o)}
+            className={`flex h-8 w-8 items-center justify-center rounded-xl border transition cursor-pointer ${
+              classicDrawerOpen
+                ? 'border-white/40 bg-white text-black'
+                : 'border-white/10 bg-white/[0.05] text-zinc-300 hover:bg-white/10 hover:text-white'
+            }`}
+            aria-label={classicDrawerOpen ? 'Close Controls Menu' : 'Open Controls Menu'}
+            title="Lights, Doors, Trunk & Controls"
+          >
+            <Menu className="h-4 w-4" />
+          </button>
         </div>
 
         {/* Passenger Climate */}
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex items-center gap-0.5 shrink-0">
           <button
             type="button"
-            onClick={() => setPassengerSeatHeat((s) => !s)}
-            className={`hidden sm:flex h-8 w-8 items-center justify-center rounded-xl transition cursor-pointer ${
-              passengerSeatHeat ? 'bg-orange-500/20 text-orange-400' : 'text-zinc-400 hover:text-white'
-            }`}
-            title="Passenger Heated Seat"
+            onClick={() => setPassengerTemp((t) => Math.max(16, Number((t - 0.5).toFixed(1))))}
+            className="p-1 text-zinc-400 hover:text-white transition cursor-pointer"
+            aria-label="Decrease passenger temperature"
           >
-            <Flame className="h-4 w-4" />
+            <ChevronLeft className="h-3.5 w-3.5" />
           </button>
-          <div className="flex items-center gap-0.5">
-            <button
-              type="button"
-              onClick={() => setPassengerTemp((t) => Math.max(16, Number((t - 0.5).toFixed(1))))}
-              className="p-1 text-zinc-400 hover:text-white transition cursor-pointer"
-              aria-label="Decrease passenger temperature"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <span
-              className={`text-center font-semibold tabular-nums text-white ${
-                layoutMode === 'vertical-mobile' ? 'w-9 text-xs' : 'w-11 text-sm'
-              }`}
-            >
-              {passengerTemp.toFixed(1)}°
-            </span>
-            <button
-              type="button"
-              onClick={() => setPassengerTemp((t) => Math.min(28, Number((t + 0.5).toFixed(1))))}
-              className="p-1 text-zinc-400 hover:text-white transition cursor-pointer"
-              aria-label="Increase passenger temperature"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </div>
+          <span className="w-10 text-center text-xs sm:text-sm font-semibold tabular-nums text-white">
+            {passengerTemp.toFixed(1)}°
+          </span>
+          <button
+            type="button"
+            onClick={() => setPassengerTemp((t) => Math.min(28, Number((t + 0.5).toFixed(1))))}
+            className="p-1 text-zinc-400 hover:text-white transition cursor-pointer"
+            aria-label="Increase passenger temperature"
+          >
+            <ChevronRight className="h-3.5 w-3.5" />
+          </button>
         </div>
       </footer>
     </div>

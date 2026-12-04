@@ -43,12 +43,17 @@ import {
   Tv,
   Info,
   Disc3,
+  Palette,
+  Eye,
 } from 'lucide-react';
+import type { DashboardTheme } from '../types/theme';
 import type { CarHotspotState, LayoutMode } from './CarScene';
 import type { ParkedPin } from '../App';
 import { CabinCamPanel, type CabinCamControlApi } from './CabinCamPanel';
 import { StreamingAppsPanel } from './StreamingAppsPanel';
 import { AboutPanel } from './AboutPanel';
+import { FrostVisualizer } from './FrostVisualizer';
+import { LuminousBeatsVisualizer } from './LuminousBeatsVisualizer';
 import type { DetectedGesture } from '../utils/cabinVision';
 import {
   RADIO_STATIONS,
@@ -58,11 +63,11 @@ import {
   QASHQAI_DASHBOARD_HOTSPOTS,
   QASHQAI_ENGINE_HOTSPOTS,
   type RadioStation,
-  type StationCategory,
   type MaintenanceItem,
 } from '../data/qashqaiData';
 import type { SpeedCamera } from '../utils/speedCameras';
 import { loadMediaRecords, saveMediaRecords, deleteMediaRecord } from '../utils/mediaStore';
+import { attachAudioAnalyser, resumeAudioAnalyser } from '../utils/audioAnalyser';
 
 export type TabKey = 'overview' | 'carInfo' | 'navigation' | 'media' | 'interior' | 'engine' | 'camera' | 'about';
 export type MediaMode = 'radio' | 'ytmusic' | 'spotify' | 'youtube' | 'music' | 'videos';
@@ -105,6 +110,8 @@ interface MenuStripProps {
   onAutoNightDim: (dim: boolean) => void;
   onFatigueAlert: () => void;
   onRegisterCabinCamControl?: (api: CabinCamControlApi) => void;
+  theme?: DashboardTheme;
+  onToggleTheme?: () => void;
 }
 
 type ActiveAudioSource = 'none' | 'radio' | 'local-music';
@@ -162,10 +169,29 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
   onAutoNightDim,
   onFatigueAlert,
   onRegisterCabinCamControl,
+  theme = 'classic',
+  onToggleTheme,
 }) => {
   const isCompact = layoutMode !== 'horizontal-tablet';
   const [mediaMode, setMediaMode] = useState<MediaMode>('radio');
-  const [radioFilter, setRadioFilter] = useState<'all' | StationCategory>('all');
+  const [showFrostVisualizer, setShowFrostVisualizer] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('qashqai_show_frost_visualizer') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const toggleFrostVisualizer = useCallback(() => {
+    setShowFrostVisualizer((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('qashqai_show_frost_visualizer', next ? 'true' : 'false');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
   const [timeStr, setTimeStr] = useState('');
   const [activeDest, setActiveDest] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
@@ -387,7 +413,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
 
   const startStationStreamAt = useCallback(
     (station: RadioStation, initialIdx: number) => {
-      const tryStream = (idx: number) => {
+      const tryStream = (idx: number, useCors = true) => {
         const audio = audioRef.current;
         if (!audio) return;
         if (hlsRef.current) {
@@ -398,11 +424,23 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
         const url = station.streams[idx];
         audio.muted = false;
         audio.volume = volume / 100;
+        if (useCors) {
+          audio.crossOrigin = 'anonymous';
+        } else {
+          audio.removeAttribute('crossorigin');
+          audio.crossOrigin = null;
+        }
+        attachAudioAnalyser(audio);
+        resumeAudioAnalyser();
 
         const fallbackOrError = () => {
           if (activeSourceRef.current !== 'radio') return;
+          if (useCors && !url.includes('.m3u8')) {
+            tryStream(idx, false);
+            return;
+          }
           if (idx + 1 < station.streams.length) {
-            tryStream(idx + 1);
+            tryStream(idx + 1, true);
           } else {
             setRadioStatus('error');
           }
@@ -475,6 +513,8 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
       setAudioDuration(0);
       audio.src = track.url;
       audio.volume = volume / 100;
+      attachAudioAnalyser(audio);
+      resumeAudioAnalyser();
       audio.play().catch(() => setLocalPlaying(false));
     },
     [localTracks, volume]
@@ -727,7 +767,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
     <aside className="flex h-full w-full flex-col gap-3 text-zinc-100">
       {/* Minimized Vertical Glass Icon Dock */}
       {isCollapsed && (
-        <div className="flex flex-col items-center gap-2 rounded-3xl border border-white/10 bg-black/60 p-2 backdrop-blur-xl shadow-2xl">
+        <div className="flex flex-col items-center gap-2 rounded-3xl border border-white/10 bg-black/42 p-2 backdrop-blur-xl shadow-2xl">
           <button
             type="button"
             onClick={onToggleCollapse}
@@ -817,19 +857,32 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
           >
             <PackageOpen className="h-4 w-4" />
           </button>
+
+          {onToggleTheme && (
+            <>
+              <div className="h-px w-7 bg-white/10 my-0.5" />
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                className={`flex h-11 w-11 items-center justify-center rounded-2xl border transition cursor-pointer ${
+                  theme === 'obsidian-luxe'
+                    ? 'border-[#d4b483]/45 bg-[#d4b483]/15 text-[#f0d9b5]'
+                    : 'border-transparent bg-white/[0.04] text-zinc-400 hover:bg-white/10 hover:text-white'
+                }`}
+                aria-label="Switch UI Theme"
+                title={theme === 'obsidian-luxe' ? 'Theme: Obsidian Luxe (Click for Classic)' : 'Theme: Classic (Click for Obsidian Luxe)'}
+              >
+                <Palette className="h-4 w-4" />
+              </button>
+            </>
+          )}
         </div>
       )}
 
       {/* Full Expanded Menu */}
       <div className={isCollapsed ? 'hidden' : `flex h-full w-full flex-col ${isCompact ? 'gap-1.5' : 'gap-2.5'}`}>
-        {/* Sleek Top Status Bar + Tab Switcher */}
-        <div
-          className={`flex ${
-            activeTab === 'carInfo' || activeTab === 'engine' ? 'flex-nowrap overflow-x-auto' : 'flex-wrap'
-          } items-center justify-between gap-2 rounded-2xl border border-white/10 bg-black/65 backdrop-blur-xl shadow-xl ${
-            isCompact || activeTab === 'carInfo' || activeTab === 'engine' ? 'px-3 py-1.5' : 'px-3.5 py-2'
-          }`}
-        >
+        {/* Top Status Bar removed: both Classic and Obsidian Luxe now use the thin full-width top status bar */}
+        <div className="hidden">
           <div className="flex items-center gap-2 min-w-0">
             <span className="flex items-center gap-1 text-xs font-semibold text-emerald-400 shrink-0">
               <Fuel className="h-3.5 w-3.5" />
@@ -862,7 +915,9 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                   onClick={() => onSelectTab(tab.key)}
                   className={`relative whitespace-nowrap rounded-lg ${isCompact ? 'px-2 py-1' : 'px-2.5 py-1'} text-[11px] font-semibold transition cursor-pointer ${
                     active
-                      ? 'bg-white text-black shadow-sm'
+                      ? theme === 'obsidian-luxe'
+                        ? 'bg-[#d4b483] text-black shadow-sm'
+                        : 'bg-white text-black shadow-sm'
                       : 'text-zinc-400 hover:bg-white/10 hover:text-white'
                   }`}
                 >
@@ -894,6 +949,24 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
             <Wifi className="hidden md:block h-3.5 w-3.5 text-zinc-300" />
             <span className="hidden sm:inline text-[11px] text-zinc-400">11°C</span>
             <span className="hidden sm:inline font-medium text-white text-xs">{timeStr || '12:16'}</span>
+            {onToggleTheme && (
+              <button
+                type="button"
+                onClick={onToggleTheme}
+                className={`flex h-6 items-center gap-1 rounded-lg border px-2 text-[10px] font-semibold transition cursor-pointer ${
+                  theme === 'obsidian-luxe'
+                    ? 'border-[#d4b483]/45 bg-[#d4b483]/15 text-[#f0d9b5] hover:bg-[#d4b483]/25'
+                    : 'border-white/15 bg-white/[0.08] text-zinc-200 hover:bg-white/15 hover:text-white'
+                }`}
+                aria-label="Switch UI Theme"
+                title={theme === 'obsidian-luxe' ? 'Switch to Classic Theme' : 'Switch to Obsidian Luxe Theme'}
+              >
+                <Palette className="h-3 w-3" />
+                <span className="hidden sm:inline">
+                  {theme === 'obsidian-luxe' ? 'Luxe' : 'Classic'}
+                </span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => onSelectTab(activeTab === 'about' ? 'overview' : 'about')}
@@ -923,7 +996,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
         {activeTab === 'overview' && (
           <div className="flex flex-col gap-2.5 overflow-y-auto pr-0.5 pb-2">
             {/* OBD-II Live Telemetry & DPF Health */}
-            <div className="flex flex-col gap-2.5 rounded-3xl border border-white/10 bg-black/60 p-4 backdrop-blur-xl shadow-2xl">
+            <div className="flex flex-col gap-2.5 rounded-3xl border border-white/10 bg-black/42 p-4 backdrop-blur-xl shadow-2xl">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Activity className="h-4 w-4 text-sky-400" />
@@ -999,7 +1072,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
 
             {/* MOT & Parked Location */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div className="flex flex-col justify-between gap-2 rounded-2xl border border-white/10 bg-black/60 p-3.5 backdrop-blur-xl">
+              <div className="flex flex-col justify-between gap-2 rounded-2xl border border-white/10 bg-black/42 p-3.5 backdrop-blur-xl">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
                     {motExpired ? (
@@ -1026,7 +1099,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                 </div>
               </div>
 
-              <div className="flex flex-col justify-between gap-2 rounded-2xl border border-white/10 bg-black/60 p-3.5 backdrop-blur-xl">
+              <div className="flex flex-col justify-between gap-2 rounded-2xl border border-white/10 bg-black/42 p-3.5 backdrop-blur-xl">
                 <div className="flex items-center justify-between">
                   <span className="flex items-center gap-1.5 text-xs font-semibold text-zinc-200">
                     <ParkingSquare className="h-4 w-4 text-emerald-400" />
@@ -1060,7 +1133,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
             </div>
 
             {/* 2012 Qashqai Service & Maintenance Log */}
-            <div className="flex flex-col gap-2 rounded-3xl border border-white/10 bg-black/60 p-4 backdrop-blur-xl shadow-2xl">
+            <div className="flex flex-col gap-2 rounded-3xl border border-white/10 bg-black/42 p-4 backdrop-blur-xl shadow-2xl">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-200">
                   <Wrench className="h-3.5 w-3.5 text-zinc-300" />
@@ -1096,7 +1169,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
             </div>
 
             {/* Glovebox Quick Reference */}
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-black/60 p-3 backdrop-blur-xl">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-black/42 p-3 backdrop-blur-xl">
               {QASHQAI_GLOVEBOX_SPECS.map((spec) => (
                 <div key={spec.label} className="rounded-xl bg-white/[0.04] px-2.5 py-2">
                   <div className="text-[10px] text-zinc-500">{spec.label}</div>
@@ -1424,7 +1497,9 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
         <audio
           ref={audioRef}
           preload="none"
-          onPlaying={() => {
+          onPlaying={(e) => {
+            attachAudioAnalyser(e.currentTarget);
+            resumeAudioAnalyser();
             if (activeSourceRef.current === 'radio') setRadioStatus('playing');
             if (activeSourceRef.current === 'local-music') setLocalPlaying(true);
           }}
@@ -1488,7 +1563,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
 
         {/* Tab 3: Media Hub (UK Radio • Spotify • YouTube • Persistent Local Music • Videos) */}
         {activeTab === 'media' && (
-          <div className="flex flex-col gap-3 rounded-3xl border border-white/10 bg-black/60 p-3.5 sm:p-4 backdrop-blur-xl shadow-2xl">
+          <div className="flex flex-col gap-3 rounded-3xl border border-white/10 bg-black/42 p-3.5 sm:p-4 backdrop-blur-xl shadow-2xl">
             <div className="grid grid-cols-3 sm:grid-cols-6 gap-1 rounded-xl border border-white/10 bg-white/[0.04] p-1">
               {(
                 [
@@ -1537,7 +1612,11 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                   }`}
                 >
                   <div
-                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br ${activeStation.gradient} text-white font-black tracking-tight text-xs text-center whitespace-pre-line shadow-md`}
+                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl font-black tracking-tight text-xs text-center whitespace-pre-line shadow-md ${
+                      theme === 'obsidian-luxe'
+                        ? 'bg-gradient-to-br from-[#2a241b] via-[#171410] to-[#0b0a08] text-[#f0d9b5] border border-[#d4b483]/30'
+                        : `bg-gradient-to-br ${activeStation.gradient} text-white`
+                    }`}
                   >
                     {activeStation.shortName}
                   </div>
@@ -1545,7 +1624,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                     <div className="flex items-center gap-2">
                       <span className="truncate text-sm font-bold text-white">{activeStation.name}</span>
                       {activeAudioSource === 'radio' && radioStatus === 'playing' && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-red-500/20 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-400 border border-red-500/30">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-red-400">
                           <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
                           LIVE
                         </span>
@@ -1600,58 +1679,75 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                   </div>
                 </button>
 
-                {/* Category Filter Pills (All / Urban & Hip-Hop / Mainstream) */}
-                <div className="flex items-center gap-1.5">
-                  {(
-                    [
-                      { key: 'all', label: `All (${RADIO_STATIONS.length})` },
-                      {
-                        key: 'urban',
-                        label: `Urban & Hip-Hop (${RADIO_STATIONS.filter((s) => s.category === 'urban').length})`,
-                      },
-                      {
-                        key: 'mainstream',
-                        label: `Mainstream (${RADIO_STATIONS.filter((s) => s.category === 'mainstream').length})`,
-                      },
-                    ] as const
-                  ).map((pill) => (
-                    <button
-                      key={pill.key}
-                      type="button"
-                      onClick={() => setRadioFilter(pill.key)}
-                      className={`rounded-full border px-2.5 py-1 text-[10px] font-semibold transition cursor-pointer ${
-                        radioFilter === pill.key
-                          ? 'border-white/40 bg-white text-black'
-                          : 'border-white/10 bg-white/[0.04] text-zinc-400 hover:bg-white/10 hover:text-white'
-                      }`}
-                    >
-                      {pill.label}
-                    </button>
-                  ))}
-                </div>
+                {/* Radio Visualizer (Luminous Beats in Classic, toggleable Frost in Obsidian Luxe) */}
+                {theme === 'classic' ? (
+                  <LuminousBeatsVisualizer
+                    isPlaying={activeAudioSource === 'radio' && radioStatus === 'playing'}
+                    isLoading={activeAudioSource === 'radio' && radioStatus === 'loading'}
+                    stationName={activeStation.name}
+                    onTogglePlay={() => handleToggleStation(activeStation)}
+                  />
+                ) : showFrostVisualizer ? (
+                  <FrostVisualizer
+                    isPlaying={activeAudioSource === 'radio' && radioStatus === 'playing'}
+                    isLoading={activeAudioSource === 'radio' && radioStatus === 'loading'}
+                    theme={theme}
+                    stationName={activeStation.name}
+                    onHide={toggleFrostVisualizer}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    onClick={toggleFrostVisualizer}
+                    className="flex w-full items-center justify-between rounded-xl bg-white/[0.03] px-3 py-2 text-[11px] font-medium text-[#d4b483] hover:bg-white/[0.06] transition cursor-pointer"
+                    aria-label="Show Frost Visualizer"
+                  >
+                    <span>Frost Visualizer Hidden</span>
+                    <span className="inline-flex items-center gap-1 text-[#f0d9b5]">
+                      <Eye className="h-3.5 w-3.5" />
+                      <span>Show</span>
+                    </span>
+                  </button>
+                )}
 
-                {/* 1-Tap Station Presets */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-56 overflow-y-auto pr-0.5">
-                  {RADIO_STATIONS.filter(
-                    (s) => radioFilter === 'all' || s.category === radioFilter
-                  ).map((station) => {
+                {/* 1-Tap Glassy Station Presets */}
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-0.5">
+                  {RADIO_STATIONS.map((station) => {
                     const isSelected = activeStation.id === station.id;
                     const isPlayingThis = isSelected && activeAudioSource === 'radio' && radioStatus === 'playing';
+                    const isLuxe = theme === 'obsidian-luxe';
                     return (
                       <button
                         key={station.id}
                         type="button"
                         onClick={() => handleToggleStation(station)}
-                        className={`flex items-center justify-between gap-1.5 rounded-xl border px-2.5 py-2 text-left text-xs transition cursor-pointer ${
+                        className={`radio-glass-card flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left text-xs cursor-pointer ${
+                          isPlayingThis ? 'radio-glass-card-active' : ''
+                        } ${
                           isSelected
-                            ? 'border-white/35 bg-white/15 text-white font-semibold'
-                            : 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/10'
+                            ? isLuxe
+                              ? 'border-[#d4b483]/45 bg-[#d4b483]/14 text-[#f0d9b5] font-semibold'
+                              : 'border-white/35 bg-white/16 text-white font-semibold'
+                            : isLuxe
+                              ? 'border-white/[0.06] bg-white/[0.03] text-zinc-200 hover:bg-white/[0.07]'
+                              : 'border-white/12 bg-white/[0.05] text-zinc-200 hover:bg-white/10'
                         }`}
                       >
-                        <div className="min-w-0">
-                          <div className="truncate text-xs leading-tight">{station.name}</div>
-                          <div className="truncate text-[9px] text-zinc-500 leading-tight mt-0.5">
-                            {station.category === 'urban' ? 'Urban' : 'Mainstream'}
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div
+                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[8px] font-black leading-none text-center whitespace-pre-line shadow-sm ${
+                              isLuxe
+                                ? 'bg-gradient-to-br from-[#282219] via-[#15120e] to-[#0a0908] text-[#e8cfa2] border border-[#d4b483]/25'
+                                : `bg-gradient-to-br ${station.gradient} text-white`
+                            }`}
+                          >
+                            {station.shortName}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="truncate text-[11px] font-semibold leading-tight">{station.name}</div>
+                            <div className="truncate text-[9px] text-zinc-400 leading-tight mt-0.5">
+                              {station.subtitle}
+                            </div>
                           </div>
                         </div>
                         {isPlayingThis && (
@@ -2089,7 +2185,13 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
         )}
 
         {activeTab === 'carInfo' && (
-          <div className="pointer-events-auto fixed bottom-14 sm:bottom-15 inset-x-3 sm:inset-x-4 z-30 rounded-2xl sm:rounded-3xl border border-white/10 bg-black/80 p-3 sm:p-4 backdrop-blur-2xl shadow-2xl">
+          <div
+            className={
+              theme === 'obsidian-luxe'
+                ? 'w-full rounded-2xl obsidian-card p-3 sm:p-4'
+                : 'pointer-events-auto fixed bottom-14 sm:bottom-15 inset-x-3 sm:inset-x-4 z-30 rounded-2xl sm:rounded-3xl border border-white/10 bg-black/80 p-3 sm:p-4 backdrop-blur-2xl shadow-2xl'
+            }
+          >
             {carInfoPage === 0 && (
               <div className="grid grid-cols-1 gap-2.5 md:grid-cols-12 md:items-center md:gap-4">
                 <div className="flex flex-col gap-2 md:col-span-4">
@@ -2286,7 +2388,13 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
         )}
 
         {activeTab === 'engine' && (
-          <div className="pointer-events-auto fixed bottom-14 sm:bottom-15 inset-x-3 sm:inset-x-4 z-30 rounded-2xl sm:rounded-3xl border border-white/10 bg-black/85 p-3 sm:p-3.5 backdrop-blur-2xl shadow-2xl">
+          <div
+            className={
+              theme === 'obsidian-luxe'
+                ? 'w-full rounded-2xl obsidian-card p-3 sm:p-4'
+                : 'pointer-events-auto fixed bottom-14 sm:bottom-15 inset-x-3 sm:inset-x-4 z-30 rounded-2xl sm:rounded-3xl border border-white/10 bg-black/85 p-3 sm:p-3.5 backdrop-blur-2xl shadow-2xl'
+            }
+          >
             {(() => {
               const selectedSpot =
                 QASHQAI_ENGINE_HOTSPOTS.find((s) => s.id === activeEngineHotspotId) ??

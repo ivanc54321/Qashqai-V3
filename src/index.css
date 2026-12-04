@@ -1,5 +1,30 @@
 @import "tailwindcss";
 
+:root,
+[data-theme="classic"] {
+  --bg-canvas: #020617;
+  --surface-card: rgba(0, 0, 0, 0.65);
+  --surface-card-elevated: rgba(15, 23, 42, 0.72);
+  --border-subtle: rgba(255, 255, 255, 0.1);
+  --accent-gold: #38bdf8;
+  --accent-gold-soft: rgba(56, 189, 248, 0.16);
+  --accent-bronze: #0284c7;
+  --text-primary: #f8fafc;
+  --text-muted: #94a3b8;
+}
+
+[data-theme="obsidian-luxe"] {
+  --bg-canvas: #000000;
+  --surface-card: #101012;
+  --surface-card-elevated: #161514;
+  --border-subtle: rgba(255, 255, 255, 0.075);
+  --accent-gold: #d4b483;
+  --accent-gold-soft: rgba(212, 180, 131, 0.16);
+  --accent-bronze: #9a7b4f;
+  --text-primary: #f5f2ec;
+  --text-muted: #9a958d;
+}
+
 html,
 body,
 #root {
@@ -8,8 +33,8 @@ body,
   width: 100%;
   height: 100%;
   overflow: hidden;
-  background-color: #020617;
-  color: #f8fafc;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
 }
 
 @keyframes apple-eq-bar {
@@ -24,4 +49,179 @@ body,
 .apple-eq-bar {
   transform-origin: bottom;
   animation: apple-eq-bar 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* Obsidian Luxe bento card surface - seamless matte dark with deep obsidian shadow */
+.obsidian-card {
+  background: linear-gradient(175deg, #0e0e10 0%, #070709 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(212, 180, 131, 0.07),
+    0 18px 42px rgba(0, 0, 0, 0.84);
+}
+
+.obsidian-card-gold {
+  background: linear-gradient(165deg, rgba(14, 13, 11, 0.42) 0%, rgba(6, 6, 8, 0.34) 100%);
+  backdrop-filter: blur(22px) saturate(140%);
+  -webkit-backdrop-filter: blur(22px) saturate(140%);
+  box-shadow:
+    inset 0 1px 0 rgba(212, 180, 131, 0.14),
+    0 28px 68px rgba(0, 0, 0, 0.84),
+    0 0 44px rgba(154, 123, 79, 0.08);
+}
+
+/* Warm champagne-bronze studio glow behind 3D Qashqai (matches right showcase card) */
+.champagne-studio-glow {
+  background:
+    radial-gradient(75% 70% at 74% 38%, rgba(164, 128, 76, 0.34) 0%, rgba(102, 78, 44, 0.16) 44%, rgba(8, 8, 9, 0) 78%),
+    radial-gradient(55% 40% at 52% 86%, rgba(138, 106, 62, 0.18) 0%, rgba(0, 0, 0, 0) 70%);
+}
+
+/* Bronze progress fill sheen on edge-to-edge media bar (seamless fade, no hard edge) */
+.bronze-progress-fill {
+  background: linear-gradient(90deg, rgba(154, 123, 79, 0.24) 0%, rgba(212, 180, 131, 0.14) 72%, rgba(212, 180, 131, 0) 100%);
+}
+
+/* Brushed metallic dock icon treatment */
+.metallic-icon {
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.85));
+  transition: transform 180ms ease, filter 180ms ease;
+}
+
+.metallic-icon-active {
+  filter: drop-shadow(0 0 10px rgba(212, 180, 131, 0.45));
+}
+
+/* Subtle custom scrollbars for Obsidian Luxe */
+[data-theme="obsidian-luxe"] ::-webkit-scrollbar {
+  width: 4px;
+  height: 4px;
+}
+
+[data-theme="obsidian-luxe"] ::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+[data-theme="obsidian-luxe"] ::-webkit-scrollbar-thumb {
+  background: rgba(212, 180, 131, 0.22);
+  border-radius: 9999px;
+}
+
+[data-theme="obsidian-luxe"] ::-webkit-scrollbar-thumb:hover {
+  background: rgba(212, 180, 131, 0.4);
+}
+
+/* Harmonize MenuStrip sub-panels when opened in Obsidian Luxe mode (borderless matte & champagne-gold) */
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope aside > div > div {
+  border-color: transparent !important;
+  box-shadow: none !important;
+}
+
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .rounded-3xl,
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .rounded-2xl {
+  background: linear-gradient(175deg, rgba(18, 17, 15, 0.34) 0%, rgba(8, 8, 10, 0.26) 100%) !important;
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-color: transparent !important;
+  box-shadow:
+    inset 0 1px 0 rgba(212, 180, 131, 0.07),
+    0 12px 30px rgba(0, 0, 0, 0.42) !important;
+}
+
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .rounded-xl {
+  border-color: rgba(212, 180, 131, 0.06) !important;
+}
+
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope button.bg-white.text-black,
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .bg-white.text-black {
+  background: linear-gradient(135deg, rgba(212, 180, 131, 0.22) 0%, rgba(154, 123, 79, 0.14) 100%) !important;
+  color: #f0d9b5 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(240, 217, 181, 0.2),
+    0 4px 16px rgba(0, 0, 0, 0.55) !important;
+}
+
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .text-sky-400,
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .text-sky-300,
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .text-sky-200,
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .text-amber-400,
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .text-emerald-400 {
+  color: #d4b483 !important;
+}
+
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .bg-sky-500\/25,
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .bg-sky-500\/20,
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .bg-sky-500\/15,
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .bg-sky-500\/10,
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .bg-emerald-500\/15,
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .bg-emerald-500\/20 {
+  background-color: rgba(212, 180, 131, 0.16) !important;
+}
+
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .border-sky-400\/50,
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .border-sky-400\/40,
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .border-sky-400\/30,
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .border-emerald-400\/30 {
+  border-color: transparent !important;
+}
+
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .from-blue-500 {
+  --tw-gradient-from: #9a7b4f !important;
+  --tw-gradient-to: #d4b483 !important;
+}
+
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .to-blue-950\/50 {
+  --tw-gradient-to: rgba(154, 123, 79, 0.14) !important;
+}
+
+/* Glassy Radio Station Cards + Diagonal Specular Shine Animation */
+@keyframes glass-shine-sweep {
+  0% {
+    transform: translateX(-140%) skewX(-18deg);
+  }
+  100% {
+    transform: translateX(240%) skewX(-18deg);
+  }
+}
+
+.radio-glass-card {
+  position: relative;
+  overflow: hidden;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.11),
+    0 8px 20px rgba(0, 0, 0, 0.45);
+  transition: transform 180ms ease, box-shadow 220ms ease, background 220ms ease, border-color 220ms ease;
+}
+
+.radio-glass-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 55%;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.04) 35%,
+    rgba(255, 255, 255, 0.18) 50%,
+    rgba(255, 255, 255, 0.04) 65%,
+    transparent 100%
+  );
+  transform: translateX(-140%) skewX(-18deg);
+  pointer-events: none;
+}
+
+.radio-glass-card:hover {
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 12px 26px rgba(0, 0, 0, 0.55);
+}
+
+.radio-glass-card:hover::after {
+  animation: glass-shine-sweep 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.radio-glass-card-active::after {
+  animation: glass-shine-sweep 3.8s ease-in-out infinite;
 }

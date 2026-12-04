@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { RotateCcw } from 'lucide-react';
+import type { DashboardTheme } from '../types/theme';
 
 export interface CarHotspotState {
   headlights: boolean;
@@ -102,6 +103,7 @@ interface CarSceneProps {
   showLaneLines: boolean;
   layoutMode: LayoutMode;
   cinematicMusicMode?: boolean;
+  theme?: DashboardTheme;
 }
 
 declare global {
@@ -116,12 +118,15 @@ declare global {
  * long cool-white overhead softbox ribbons + side rim bounce cards + pitch-black lower hemisphere
  * so jet-black clearcoat paint catches liquid-mirror studio highlights like a car commercial.
  */
-function createAutomotiveStudioEnv(renderer: THREE.WebGLRenderer): THREE.WebGLRenderTarget {
+function createAutomotiveStudioEnv(
+  renderer: THREE.WebGLRenderer,
+  warm = false
+): THREE.WebGLRenderTarget {
   const pmrem = new THREE.PMREMGenerator(renderer);
   pmrem.compileEquirectangularShader();
 
   const studio = new THREE.Scene();
-  studio.background = new THREE.Color(0x020305);
+  studio.background = new THREE.Color(warm ? 0x050402 : 0x020305);
 
   const addSoftbox = (
     w: number,
@@ -141,33 +146,76 @@ function createAutomotiveStudioEnv(renderer: THREE.WebGLRenderer): THREE.WebGLRe
   };
 
   // Main overhead longitudinal softbox ribbon (creates crisp hood & roof reflection lines)
-  addSoftbox(14, 2.2, [0, 8.5, 0.5], [0, 0, 0.5], [4.2, 4.4, 4.8]);
+  addSoftbox(
+    14,
+    2.2,
+    [0, 8.5, 0.5],
+    [0, 0, 0.5],
+    warm ? [4.9, 4.0, 2.55] : [4.2, 4.4, 4.8]
+  );
   // Secondary angled overhead key strip (sculpts front hood & A-pillar)
-  addSoftbox(10, 1.8, [4.5, 6.2, 4.5], [0, 0.5, 0], [3.0, 3.2, 3.5]);
+  addSoftbox(
+    10,
+    1.8,
+    [4.5, 6.2, 4.5],
+    [0, 0.5, 0],
+    warm ? [3.5, 2.8, 1.75] : [3.0, 3.2, 3.5]
+  );
   // Left & right low side bounce strips (defines door creases & wheel arches)
-  addSoftbox(12, 1.4, [8.5, 2.4, 0], [0, 0.8, 0], [1.6, 1.7, 1.9]);
-  addSoftbox(12, 1.4, [-8.5, 2.6, -0.5], [0, 0.8, 0], [1.5, 1.65, 1.9]);
+  addSoftbox(
+    12,
+    1.4,
+    [8.5, 2.4, 0],
+    [0, 0.8, 0],
+    warm ? [2.1, 1.65, 1.0] : [1.6, 1.7, 1.9]
+  );
+  addSoftbox(
+    12,
+    1.4,
+    [-8.5, 2.6, -0.5],
+    [0, 0.8, 0],
+    warm ? [2.0, 1.55, 0.95] : [1.5, 1.65, 1.9]
+  );
   // Rear 3/4 accent bounce (highlights C-pillar & tail)
-  addSoftbox(8, 1.6, [-4.5, 4.5, -7.5], [0, 0.7, 0], [1.4, 1.5, 1.7]);
+  addSoftbox(
+    8,
+    1.6,
+    [-4.5, 4.5, -7.5],
+    [0, 0.7, 0],
+    warm ? [1.85, 1.45, 0.9] : [1.4, 1.5, 1.7]
+  );
   // Soft front fill card (illuminates chrome grille & Nissan emblem)
-  addSoftbox(6, 2.4, [1.5, 2.2, 8.5], [0, 0.6, 0], [1.8, 1.9, 2.1]);
+  addSoftbox(
+    6,
+    2.4,
+    [1.5, 2.2, 8.5],
+    [0, 0.6, 0],
+    warm ? [2.25, 1.8, 1.15] : [1.8, 1.9, 2.1]
+  );
 
   const envTarget = pmrem.fromScene(studio, 0.02);
   pmrem.dispose();
   return envTarget;
 }
 
-function createSpotlightFloorTexture(): THREE.CanvasTexture {
+function createSpotlightFloorTexture(warm = false): THREE.CanvasTexture {
   const size = 512;
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
   const ctx = canvas.getContext('2d')!;
   const grad = ctx.createRadialGradient(size / 2, size / 2, size * 0.03, size / 2, size / 2, size * 0.5);
-  grad.addColorStop(0, 'rgba(220, 228, 238, 0.36)');
-  grad.addColorStop(0.28, 'rgba(148, 160, 176, 0.17)');
-  grad.addColorStop(0.62, 'rgba(42, 48, 58, 0.05)');
-  grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  if (warm) {
+    grad.addColorStop(0, 'rgba(212, 180, 131, 0.34)');
+    grad.addColorStop(0.28, 'rgba(154, 123, 79, 0.16)');
+    grad.addColorStop(0.62, 'rgba(66, 52, 34, 0.06)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  } else {
+    grad.addColorStop(0, 'rgba(220, 228, 238, 0.36)');
+    grad.addColorStop(0.28, 'rgba(148, 160, 176, 0.17)');
+    grad.addColorStop(0.62, 'rgba(42, 48, 58, 0.05)');
+    grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+  }
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(canvas);
@@ -331,7 +379,7 @@ function createNavCompassTexture(): THREE.CanvasTexture {
  * Generates glowing blue ADAS inner lane lines and subtle outer road lines
  * matching the Tesla-style driving visualization.
  */
-function createLaneLinesTexture(): THREE.CanvasTexture {
+function createLaneLinesTexture(warm = false): THREE.CanvasTexture {
   const w = 512;
   const h = 1024;
   const canvas = document.createElement('canvas');
@@ -358,13 +406,23 @@ function createLaneLinesTexture(): THREE.CanvasTexture {
     ctx.restore();
   };
 
-  // Inner glowing blue Autopilot/ADAS lane boundaries
-  drawVerticalGlowLine(w * 0.34, 'rgba(56, 189, 248, 0.95)', 'rgba(37, 99, 235, 0.65)', 5);
-  drawVerticalGlowLine(w * 0.66, 'rgba(56, 189, 248, 0.95)', 'rgba(37, 99, 235, 0.65)', 5);
+  if (warm) {
+    // Inner glowing champagne-gold ADAS lane boundaries
+    drawVerticalGlowLine(w * 0.34, 'rgba(212, 180, 131, 0.9)', 'rgba(154, 123, 79, 0.5)', 5);
+    drawVerticalGlowLine(w * 0.66, 'rgba(212, 180, 131, 0.9)', 'rgba(154, 123, 79, 0.5)', 5);
 
-  // Outer subtle grey road boundary lines
-  drawVerticalGlowLine(w * 0.14, 'rgba(148, 163, 184, 0.38)', 'rgba(100, 116, 139, 0.15)', 2.5);
-  drawVerticalGlowLine(w * 0.86, 'rgba(148, 163, 184, 0.38)', 'rgba(100, 116, 139, 0.15)', 2.5);
+    // Outer subtle warm bronze-grey road boundary lines
+    drawVerticalGlowLine(w * 0.14, 'rgba(168, 152, 128, 0.32)', 'rgba(110, 96, 76, 0.12)', 2.5);
+    drawVerticalGlowLine(w * 0.86, 'rgba(168, 152, 128, 0.32)', 'rgba(110, 96, 76, 0.12)', 2.5);
+  } else {
+    // Inner glowing blue Autopilot/ADAS lane boundaries
+    drawVerticalGlowLine(w * 0.34, 'rgba(56, 189, 248, 0.95)', 'rgba(37, 99, 235, 0.65)', 5);
+    drawVerticalGlowLine(w * 0.66, 'rgba(56, 189, 248, 0.95)', 'rgba(37, 99, 235, 0.65)', 5);
+
+    // Outer subtle grey road boundary lines
+    drawVerticalGlowLine(w * 0.14, 'rgba(148, 163, 184, 0.38)', 'rgba(100, 116, 139, 0.15)', 2.5);
+    drawVerticalGlowLine(w * 0.86, 'rgba(148, 163, 184, 0.38)', 'rgba(100, 116, 139, 0.15)', 2.5);
+  }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.anisotropy = 8;
@@ -391,6 +449,7 @@ export const CarScene: React.FC<CarSceneProps> = ({
   showLaneLines,
   layoutMode,
   cinematicMusicMode = false,
+  theme = 'classic',
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef<CarHotspotState>(hotspotState);
@@ -398,6 +457,19 @@ export const CarScene: React.FC<CarSceneProps> = ({
   const menuCollapsedRef = useRef<boolean>(menuCollapsed);
   const showLaneLinesRef = useRef<boolean>(showLaneLines);
   const layoutModeRef = useRef<LayoutMode>(layoutMode);
+  const themeRef = useRef<DashboardTheme>(theme);
+  const sceneRef = useRef<THREE.Scene | null>(null);
+  const coolEnvRef = useRef<THREE.WebGLRenderTarget | null>(null);
+  const warmEnvRef = useRef<THREE.WebGLRenderTarget | null>(null);
+  const floorMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+  const coolFloorTexRef = useRef<THREE.CanvasTexture | null>(null);
+  const warmFloorTexRef = useRef<THREE.CanvasTexture | null>(null);
+  const laneMatRef = useRef<THREE.MeshBasicMaterial | null>(null);
+  const coolLaneTexRef = useRef<THREE.CanvasTexture | null>(null);
+  const warmLaneTexRef = useRef<THREE.CanvasTexture | null>(null);
+  const hoodKeyRef = useRef<THREE.DirectionalLight | null>(null);
+  const leftRimRef = useRef<THREE.DirectionalLight | null>(null);
+  const backRimRef = useRef<THREE.DirectionalLight | null>(null);
   const applyOffsetRef = useRef<(() => void) | null>(null);
   const cameraRef = useRef<THREE.PerspectiveCamera | null>(null);
   const controlsRef = useRef<OrbitControls | null>(null);
@@ -421,7 +493,7 @@ export const CarScene: React.FC<CarSceneProps> = ({
   const isUserOrbited = orbitedTrigger === presetTrigger;
 
   useEffect(() => {
-    if (!cinematicMusicMode || isUserOrbited) {
+    if (!cinematicMusicMode) {
       return;
     }
 
@@ -432,6 +504,7 @@ export const CarScene: React.FC<CarSceneProps> = ({
       const angle = CINEMATIC_MUSIC_ANGLES[cinematicIdxRef.current % CINEMATIC_MUSIC_ANGLES.length];
       cinematicIdxRef.current = (cinematicIdxRef.current + 1) % CINEMATIC_MUSIC_ANGLES.length;
       ctrls.autoRotate = false;
+      ctrls.autoRotateSpeed = 0.65;
       transitionRef.current = {
         active: true,
         startTime: performance.now(),
@@ -440,18 +513,21 @@ export const CarScene: React.FC<CarSceneProps> = ({
         toPos: new THREE.Vector3(...angle.position),
         fromTarget: ctrls.target.clone(),
         toTarget: new THREE.Vector3(...angle.target),
-        endAutoRotate: false,
+        endAutoRotate: true,
       };
     };
 
-    const initialTimer = setTimeout(glideNextAngle, 600);
+    const initialTimer = setTimeout(glideNextAngle, 350);
     const intervalId = setInterval(glideNextAngle, 5200);
     return () => {
       clearTimeout(initialTimer);
       clearInterval(intervalId);
       transitionRef.current.active = false;
+      if (controlsRef.current) {
+        controlsRef.current.autoRotate = false;
+      }
     };
-  }, [cinematicMusicMode, isUserOrbited]);
+  }, [cinematicMusicMode]);
 
   const setOrbitLimits = (presetKey: CameraPreset, controls: OrbitControls) => {
     const isInterior = presetKey === 'interior';
@@ -462,11 +538,27 @@ export const CarScene: React.FC<CarSceneProps> = ({
     controls.rotateSpeed = isInterior ? -0.55 : 0.85;
   };
 
+  const getPresetConfig = (presetKey: CameraPreset): CameraPresetConfig => {
+    if (
+      themeRef.current === 'obsidian-luxe' &&
+      presetKey === 'overview' &&
+      menuCollapsedRef.current
+    ) {
+      return {
+        position: [2.4, 1.35, 8.8],
+        target: [0.0, 0.82, 0.0],
+        autoRotate: false,
+        label: 'Overview',
+      };
+    }
+    return CAMERA_PRESETS[presetKey];
+  };
+
   const triggerGlideToPreset = (presetKey: CameraPreset) => {
     const cam = cameraRef.current;
     const ctrls = controlsRef.current;
     if (!cam || !ctrls) return;
-    const cfg = CAMERA_PRESETS[presetKey];
+    const cfg = getPresetConfig(presetKey);
     ctrls.autoRotate = false;
     transitionRef.current = {
       active: true,
@@ -498,13 +590,50 @@ export const CarScene: React.FC<CarSceneProps> = ({
   }, [menuCollapsed, layoutMode, cameraPreset]);
 
   useEffect(() => {
+    themeRef.current = theme;
+    const isLuxe = theme === 'obsidian-luxe';
+    if (sceneRef.current) {
+      const nextEnv = isLuxe ? warmEnvRef.current : coolEnvRef.current;
+      if (nextEnv) {
+        sceneRef.current.environment = nextEnv.texture;
+      }
+    }
+    if (floorMatRef.current) {
+      const nextTex = isLuxe ? warmFloorTexRef.current : coolFloorTexRef.current;
+      if (nextTex) {
+        floorMatRef.current.map = nextTex;
+        floorMatRef.current.needsUpdate = true;
+      }
+    }
+    if (laneMatRef.current) {
+      const nextLane = isLuxe ? warmLaneTexRef.current : coolLaneTexRef.current;
+      if (nextLane) {
+        laneMatRef.current.map = nextLane;
+        laneMatRef.current.needsUpdate = true;
+      }
+    }
+    if (hoodKeyRef.current) {
+      hoodKeyRef.current.color.setHex(isLuxe ? 0xfff0d4 : 0xffffff);
+    }
+    if (leftRimRef.current) {
+      leftRimRef.current.color.setHex(isLuxe ? 0xf5deb3 : 0xe0f2fe);
+    }
+    if (backRimRef.current) {
+      backRimRef.current.color.setHex(isLuxe ? 0xe8c896 : 0xf1f5f9);
+    }
+    if (menuCollapsedRef.current && presetRef.current === 'overview') {
+      triggerGlideToPreset('overview');
+    }
+  }, [theme]);
+
+  useEffect(() => {
     presetRef.current = cameraPreset;
     presetTriggerRef.current = presetTrigger;
     if (presetTrigger === 0) return;
     const cam = cameraRef.current;
     const ctrls = controlsRef.current;
     if (!cam || !ctrls) return;
-    const cfg = CAMERA_PRESETS[cameraPreset];
+    const cfg = getPresetConfig(cameraPreset);
     setOrbitLimits(cameraPreset, ctrls);
     ctrls.autoRotate = false;
     transitionRef.current = {
@@ -524,6 +653,7 @@ export const CarScene: React.FC<CarSceneProps> = ({
     if (!container) return;
 
     const scene = new THREE.Scene();
+    sceneRef.current = scene;
 
     const camera = new THREE.PerspectiveCamera(
       34,
@@ -532,7 +662,7 @@ export const CarScene: React.FC<CarSceneProps> = ({
       100
     );
     // Initialize camera from initial preset (upward Navigation chase view in split-screen)
-    const initialCfg = CAMERA_PRESETS[presetRef.current];
+    const initialCfg = getPresetConfig(presetRef.current);
     camera.position.set(...initialCfg.position);
     cameraRef.current = camera;
 
@@ -577,9 +707,12 @@ export const CarScene: React.FC<CarSceneProps> = ({
     renderer.toneMappingExposure = 1.22;
     container.appendChild(renderer.domElement);
 
-    // Custom Automotive Softbox Studio Reflection Environment
-    const envTarget = createAutomotiveStudioEnv(renderer);
-    scene.environment = envTarget.texture;
+    // Custom Automotive Softbox Studio Reflection Environment (cool & warm champagne variants)
+    const coolEnvTarget = createAutomotiveStudioEnv(renderer, false);
+    const warmEnvTarget = createAutomotiveStudioEnv(renderer, true);
+    coolEnvRef.current = coolEnvTarget;
+    warmEnvRef.current = warmEnvTarget;
+    scene.environment = themeRef.current === 'obsidian-luxe' ? warmEnvTarget.texture : coolEnvTarget.texture;
 
     const controls = new OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
@@ -613,28 +746,33 @@ export const CarScene: React.FC<CarSceneProps> = ({
     overheadSpot.shadow.bias = -0.0003;
     scene.add(overheadSpot, overheadSpot.target);
 
-    const hoodKey = new THREE.DirectionalLight(0xffffff, 1.85);
+    const hoodKey = new THREE.DirectionalLight(themeRef.current === 'obsidian-luxe' ? 0xfff0d4 : 0xffffff, 1.85);
     hoodKey.position.set(4.5, 5.5, 5.5);
     scene.add(hoodKey);
+    hoodKeyRef.current = hoodKey;
 
-    const leftRim = new THREE.DirectionalLight(0xe0f2fe, 1.2);
+    const leftRim = new THREE.DirectionalLight(themeRef.current === 'obsidian-luxe' ? 0xf5deb3 : 0xe0f2fe, 1.2);
     leftRim.position.set(-5.8, 3.8, -3.2);
     scene.add(leftRim);
+    leftRimRef.current = leftRim;
 
-    const backRim = new THREE.DirectionalLight(0xf1f5f9, 1.05);
+    const backRim = new THREE.DirectionalLight(themeRef.current === 'obsidian-luxe' ? 0xe8c896 : 0xf1f5f9, 1.05);
     backRim.position.set(3.5, 3.2, -5.5);
     scene.add(backRim);
+    backRimRef.current = backRim;
 
     // Feathered soft studio spotlight pool on floor
-    const floorTex = createSpotlightFloorTexture();
-    const floorPool = new THREE.Mesh(
-      new THREE.PlaneGeometry(9.6, 9.6),
-      new THREE.MeshBasicMaterial({
-        map: floorTex,
-        transparent: true,
-        depthWrite: false,
-      })
-    );
+    const coolFloorTex = createSpotlightFloorTexture(false);
+    const warmFloorTex = createSpotlightFloorTexture(true);
+    coolFloorTexRef.current = coolFloorTex;
+    warmFloorTexRef.current = warmFloorTex;
+    const floorMat = new THREE.MeshBasicMaterial({
+      map: themeRef.current === 'obsidian-luxe' ? warmFloorTex : coolFloorTex,
+      transparent: true,
+      depthWrite: false,
+    });
+    floorMatRef.current = floorMat;
+    const floorPool = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 9.6), floorMat);
     floorPool.rotation.x = -Math.PI / 2;
     floorPool.position.y = 0.002;
     scene.add(floorPool);
@@ -653,15 +791,19 @@ export const CarScene: React.FC<CarSceneProps> = ({
     navCompassPlane.position.y = 0.006;
     scene.add(navCompassPlane);
 
-    // Tesla-style glowing blue ADAS lane lines (fade in during Drive / Navigation mode)
-    const laneLinesTex = createLaneLinesTexture();
+    // Glowing ADAS lane lines (cool cyan in Classic, warm champagne-gold in Obsidian Luxe)
+    const coolLaneTex = createLaneLinesTexture(false);
+    const warmLaneTex = createLaneLinesTexture(true);
+    coolLaneTexRef.current = coolLaneTex;
+    warmLaneTexRef.current = warmLaneTex;
     const laneLinesMat = new THREE.MeshBasicMaterial({
-      map: laneLinesTex,
+      map: themeRef.current === 'obsidian-luxe' ? warmLaneTex : coolLaneTex,
       transparent: true,
       opacity: 0,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
     });
+    laneMatRef.current = laneLinesMat;
     const laneLinesPlane = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 16), laneLinesMat);
     laneLinesPlane.rotation.x = -Math.PI / 2;
     laneLinesPlane.position.set(0, 0.007, 1.5);
@@ -1035,6 +1177,9 @@ export const CarScene: React.FC<CarSceneProps> = ({
       renderer.setSize(container.clientWidth, container.clientHeight);
     };
     window.addEventListener('resize', handleResize);
+    const resizeObserver =
+      typeof ResizeObserver !== 'undefined' ? new ResizeObserver(handleResize) : null;
+    resizeObserver?.observe(container);
 
     let animId = 0;
     const clock = new THREE.Clock();
@@ -1106,15 +1251,31 @@ export const CarScene: React.FC<CarSceneProps> = ({
       isDisposed = true;
       cancelAnimationFrame(animId);
       window.removeEventListener('resize', handleResize);
+      resizeObserver?.disconnect();
       controls.removeEventListener('start', handleUserControlStart);
       controls.dispose();
-      floorTex.dispose();
+      coolFloorTex.dispose();
+      warmFloorTex.dispose();
+      floorMatRef.current = null;
+      coolFloorTexRef.current = null;
+      warmFloorTexRef.current = null;
+      leftRimRef.current = null;
+      backRimRef.current = null;
+      hoodKeyRef.current = null;
+      sceneRef.current = null;
       navCompassTex.dispose();
-      laneLinesTex.dispose();
+      coolLaneTex.dispose();
+      warmLaneTex.dispose();
+      laneMatRef.current = null;
+      coolLaneTexRef.current = null;
+      warmLaneTexRef.current = null;
       glowTex.dispose();
       carpaintAoTex.dispose();
       bakedShadowTex.dispose();
-      envTarget.dispose();
+      coolEnvTarget.dispose();
+      warmEnvTarget.dispose();
+      coolEnvRef.current = null;
+      warmEnvRef.current = null;
       renderer.dispose();
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);
@@ -1124,9 +1285,12 @@ export const CarScene: React.FC<CarSceneProps> = ({
 
   return (
     <div className="relative w-full h-full">
+      {theme === 'obsidian-luxe' && (
+        <div className="pointer-events-none absolute inset-0 champagne-studio-glow transition-opacity duration-500" />
+      )}
       <div
         ref={containerRef}
-        className={`w-full h-full cursor-grab active:cursor-grabbing ${
+        className={`relative w-full h-full cursor-grab active:cursor-grabbing ${
           cameraPreset === 'interior' ? '-scale-x-100' : ''
         }`}
       />

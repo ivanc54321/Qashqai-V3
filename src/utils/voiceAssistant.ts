@@ -60,11 +60,34 @@ const stripWakeWord = (raw: string) =>
     .replace(/^qashqai[,!\s]*/i, '')
     .trim();
 
+export const VOICE_MUTED_STORAGE = 'qashqai_voice_muted';
+
+export function isVoiceMuted(): boolean {
+  try {
+    const raw = localStorage.getItem(VOICE_MUTED_STORAGE);
+    if (raw === 'false') return false;
+  } catch {
+    // Ignore storage errors
+  }
+  return true;
+}
+
+export function setVoiceMuted(muted: boolean): void {
+  try {
+    localStorage.setItem(VOICE_MUTED_STORAGE, muted ? 'true' : 'false');
+  } catch {
+    // Ignore storage errors
+  }
+  if (muted) {
+    stopSpeaking();
+  }
+}
+
 export function speakReply(
   text: string,
   callbacks?: { onStart?: () => void; onEnd?: () => void }
 ): void {
-  if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+  if (isVoiceMuted() || typeof window === 'undefined' || !('speechSynthesis' in window)) {
     callbacks?.onEnd?.();
     return;
   }
