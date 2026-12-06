@@ -457,9 +457,15 @@ export const AgamaCockpit: React.FC<AgamaCockpitProps> = ({
               </button>
             </div>
           </div>
-        ) : (
-          /* Sub-Panel Overlay when any AGAMA arc is opened */
-          <div className="pointer-events-auto panel-enter-from-dock relative flex h-full w-full max-w-4xl flex-col gap-2 overflow-hidden rounded-2xl border border-white/15 bg-black/75 p-3 backdrop-blur-2xl shadow-2xl">
+        ) : null}
+
+        {/* Sub-Panel Overlay — always mounted so audio keeps playing when minimised */}
+        <div
+          aria-hidden={isHubHome}
+          className={`${
+            isHubHome ? 'hidden' : 'pointer-events-auto panel-enter-from-dock relative flex'
+          } h-full w-full max-w-4xl flex-col gap-2 overflow-hidden rounded-2xl border border-white/15 bg-black/75 p-3 backdrop-blur-2xl shadow-2xl`}
+        >
             <div className="flex items-center justify-between border-b border-white/10 pb-1.5">
               <div className="flex items-center gap-2">
                 <span
@@ -488,7 +494,6 @@ export const AgamaCockpit: React.FC<AgamaCockpitProps> = ({
             </div>
             <div className="flex-1 min-h-0 overflow-y-auto">{children}</div>
           </div>
-        )}
       </div>
 
       {/* Bottom Rainbow/Neon LED Spectrum Media Bar (from Image 2) */}

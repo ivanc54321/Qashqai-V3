@@ -1,7 +1,30 @@
+export const EQ_BANDS = [
+  { freq: 60, label: '60Hz', type: 'lowshelf' as BiquadFilterType },
+  { freq: 230, label: '230Hz', type: 'peaking' as BiquadFilterType },
+  { freq: 910, label: '910Hz', type: 'peaking' as BiquadFilterType },
+  { freq: 3600, label: '3.6kHz', type: 'peaking' as BiquadFilterType },
+  { freq: 14000, label: '14kHz', type: 'highshelf' as BiquadFilterType },
+] as const;
+
 let sharedCtx: AudioContext | null = null;
 let sharedAnalyser: AnalyserNode | null = null;
 let sharedFreqData: Uint8Array<ArrayBuffer> | null = null;
+let eqFilters: BiquadFilterNode[] = [];
+let currentEqGains: number[] = [0, 0, 0, 0, 0];
 const attachedElements = new WeakSet<HTMLAudioElement>();
+
+export function setEqualizerGains(gains: number[]): void {
+  const next = EQ_BANDS.map((_, i) => {
+    const raw = gains[i] ?? 0;
+    return Math.max(-12, Math.min(12, Number.isFinite(raw) ? raw : 0));
+  });
+  currentEqGains = next;
+  if (!sharedCtx || eqFilters.length !== EQ_BANDS.length) return;
+  const now = sharedCtx.currentTime;
+  eqFilters.forEach((filter, i) => {
+    filter.gain.setTargetAtTime(next[i], now, 0.02);
+  });
+}
 
 export function attachAudioAnalyser(audio: HTMLAudioElement | null): void {
   if (!audio || attachedElements.has(audio)) return;
@@ -21,9 +44,23 @@ export function attachAudioAnalyser(audio: HTMLAudioElement | null): void {
       sharedAnalyser.connect(sharedCtx.destination);
       sharedFreqData = new Uint8Array(new ArrayBuffer(sharedAnalyser.frequencyBinCount));
     }
+    if (eqFilters.length === 0) {
+      eqFilters = EQ_BANDS.map((band, idx) => {
+        const filter = sharedCtx!.createBiquadFilter();
+        filter.type = band.type;
+        filter.frequency.value = band.freq;
+        filter.Q.value = 1.1;
+        filter.gain.value = currentEqGains[idx] ?? 0;
+        return filter;
+      });
+      for (let i = 0; i < eqFilters.length - 1; i++) {
+        eqFilters[i].connect(eqFilters[i + 1]);
+      }
+      eqFilters[eqFilters.length - 1].connect(sharedAnalyser);
+    }
 
     const source = sharedCtx.createMediaElementSource(audio);
-    source.connect(sharedAnalyser);
+    source.connect(eqFilters[0] ?? sharedAnalyser);
     attachedElements.add(audio);
   } catch {
     // Ignore if already attached or browser blocks MediaElementSource

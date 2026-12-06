@@ -784,7 +784,7 @@ export const ObsidianNavMap: React.FC<ObsidianNavMapProps> = ({
                   setActiveSlide(1);
                 }}
                 aria-label="Open AI Chat View"
-                className="group/pill flex shrink-0 flex-col items-center gap-1 rounded-2xl border border-white/12 bg-black/60 px-3 py-1.5 text-[#e7e2d8] backdrop-blur-md transition-all hover:border-[#d4b483]/45 hover:bg-black/80 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4b483]/60"
+                className="btn-shine btn-shine-cta group/pill flex shrink-0 flex-col items-center gap-1 rounded-2xl border border-white/12 bg-black/60 px-3 py-1.5 text-[#e7e2d8] backdrop-blur-md transition-all hover:border-[#d4b483]/45 hover:bg-black/80 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#d4b483]/60"
               >
                 <span
                   aria-hidden="true"

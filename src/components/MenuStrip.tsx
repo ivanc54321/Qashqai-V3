@@ -8,6 +8,9 @@ import {
   SkipBack,
   SkipForward,
   Volume2,
+  VolumeX,
+  Minus,
+  Plus,
   Fuel,
   Search,
   ShieldCheck,
@@ -37,6 +40,7 @@ import {
   Info,
   Palette,
   Eye,
+  SlidersHorizontal,
 } from 'lucide-react';
 import type { DashboardTheme } from '../types/theme';
 import type { CarHotspotState, LayoutMode } from './CarScene';
@@ -59,7 +63,20 @@ import {
 } from '../data/qashqaiData';
 import type { SpeedCamera } from '../utils/speedCameras';
 import { loadMediaRecords, saveMediaRecords, deleteMediaRecord } from '../utils/mediaStore';
-import { attachAudioAnalyser, resumeAudioAnalyser } from '../utils/audioAnalyser';
+import {
+  attachAudioAnalyser,
+  resumeAudioAnalyser,
+  EQ_BANDS,
+  setEqualizerGains,
+} from '../utils/audioAnalyser';
+
+const EQ_PRESETS: ReadonlyArray<{ id: string; label: string; gains: number[] }> = [
+  { id: 'Flat', label: 'Flat', gains: [0, 0, 0, 0, 0] },
+  { id: 'Bass Boost', label: 'Bass Boost', gains: [7, 4, 0, 1, 2] },
+  { id: 'Urban', label: 'Urban', gains: [6, 3, -1, 3, 5] },
+  { id: 'Vocal', label: 'Vocal', gains: [-2, 1, 5, 4, 1] },
+  { id: 'Treble', label: 'Treble', gains: [0, 0, 2, 5, 7] },
+];
 
 export type TabKey = 'overview' | 'carInfo' | 'navigation' | 'media' | 'interior' | 'engine' | 'camera' | 'about';
 export type MediaMode = 'radio' | 'ytmusic' | 'spotify' | 'youtube' | 'music' | 'videos';
@@ -207,7 +224,41 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
 
   const [activeAudioSource, setActiveAudioSource] = useState<ActiveAudioSource>('none');
   const [radioStatus, setRadioStatus] = useState<RadioStatus>('idle');
-  const [liveTrack, setLiveTrack] = useState<{ serviceId: string; text: string } | null>(null);
+  const [liveTrack, setLiveTrack] = useState<{ stationId: string; text: string } | null>(null);
+
+  // 5-Band Web Audio Equaliser state
+  const [showEqualizer, setShowEqualizer] = useState(false);
+  const [eqPreset, setEqPreset] = useState<string>(() => {
+    try {
+      return localStorage.getItem('qashqai-eq-preset') || 'Flat';
+    } catch {
+      return 'Flat';
+    }
+  });
+  const [eqGains, setEqGains] = useState<number[]>(() => {
+    try {
+      const raw = localStorage.getItem('qashqai-eq-gains');
+      if (raw) {
+        const parsed = JSON.parse(raw) as unknown;
+        if (Array.isArray(parsed) && parsed.length === EQ_BANDS.length) {
+          return parsed.map((v) => Math.max(-12, Math.min(12, Number(v) || 0)));
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return [0, 0, 0, 0, 0];
+  });
+
+  useEffect(() => {
+    setEqualizerGains(eqGains);
+    try {
+      localStorage.setItem('qashqai-eq-preset', eqPreset);
+      localStorage.setItem('qashqai-eq-gains', JSON.stringify(eqGains));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [eqGains, eqPreset]);
 
   // Local Music & Video state (persisted via IndexedDB)
   const [localTracks, setLocalTracks] = useState<LocalMediaItem[]>([]);
@@ -246,55 +297,111 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
     activeStationRef.current = activeStation;
   }, [activeStation]);
 
-  // Fetch live artist & track metadata for supported stations (e.g. BBC Radio)
+  // Fetch live artist & track (or live on-air show) metadata for all stations
   useEffect(() => {
+    const stationId = activeStation.id;
     const serviceId = activeStation.bbcServiceId;
+    const planetCode = activeStation.planetRadioCode;
+    const icyUrl = activeStation.icyMetaUrl;
     let cancelled = false;
-    if (!serviceId) return;
 
     const fetchNowPlaying = async () => {
       try {
-        const res = await fetch(
-          `/api/bbc-rms/v2/services/${serviceId}/segments/latest?limit=1`
-        );
-        if (!res.ok || cancelled) return;
-        const json = (await res.json()) as {
-          data?: Array<{
-            titles?: { primary?: string | null; secondary?: string | null };
-          }>;
-        };
-        const titles = json.data?.[0]?.titles;
-        if (!cancelled && titles?.primary) {
-          setLiveTrack({
-            serviceId,
-            text: titles.secondary ? `${titles.primary} — ${titles.secondary}` : titles.primary,
-          });
+        if (serviceId) {
+          const res = await fetch(
+            `/api/bbc-rms/v2/services/${serviceId}/segments/latest?limit=1`
+          );
+          if (res.ok && !cancelled) {
+            const json = (await res.json()) as {
+              data?: Array<{
+                titles?: { primary?: string | null; secondary?: string | null };
+              }>;
+            };
+            const titles = json.data?.[0]?.titles;
+            if (titles?.primary) {
+              setLiveTrack({
+                stationId,
+                text: titles.secondary ? `${titles.primary} — ${titles.secondary}` : titles.primary,
+              });
+              return;
+            }
+          }
+          // Fallback to live on-air show when no music segment is tagged (e.g. DJ mix shows)
+          const showRes = await fetch(`/api/bbc-rms/v2/broadcasts/poll/${serviceId}`);
+          if (showRes.ok && !cancelled) {
+            const showJson = (await showRes.json()) as {
+              data?: Array<{
+                titles?: { primary?: string | null; secondary?: string | null };
+              }>;
+            };
+            const titles = showJson.data?.[0]?.titles;
+            if (titles?.primary) {
+              setLiveTrack({
+                stationId,
+                text: titles.secondary ? `${titles.primary} — ${titles.secondary}` : titles.primary,
+              });
+              return;
+            }
+          }
+        } else if (planetCode) {
+          const res = await fetch('/api/planet-radio/api9.2/stations_nowplaying/uk');
+          if (res.ok && !cancelled) {
+            const list = (await res.json()) as Array<{
+              stationCode?: string;
+              stationNowPlaying?: {
+                nowPlayingArtist?: string | null;
+                nowPlayingTrack?: string | null;
+              };
+            }>;
+            const entry = list.find((item) => item.stationCode === planetCode)?.stationNowPlaying;
+            const artist = entry?.nowPlayingArtist?.trim();
+            const track = entry?.nowPlayingTrack?.trim();
+            if (artist || track) {
+              setLiveTrack({
+                stationId,
+                text: artist && track ? `${artist} — ${track}` : artist || track || '',
+              });
+              return;
+            }
+          }
+        } else if (icyUrl) {
+          const res = await fetch(`/api/radio-icy?url=${encodeURIComponent(icyUrl)}`);
+          if (res.ok && !cancelled) {
+            const json = (await res.json()) as { title?: string | null };
+            if (json.title) {
+              setLiveTrack({
+                stationId,
+                text: json.title,
+              });
+              return;
+            }
+          }
         }
       } catch {
-        // Keep existing subtitle fallback on network/CORS error
+        // Keep subtitle fallback on network/CORS error
       }
     };
 
     void fetchNowPlaying();
-    const id = setInterval(fetchNowPlaying, 30000);
+    const id = setInterval(fetchNowPlaying, 15000);
     return () => {
       cancelled = true;
       clearInterval(id);
     };
-  }, [activeStation.bbcServiceId]);
+  }, [
+    activeStation.id,
+    activeStation.bbcServiceId,
+    activeStation.planetRadioCode,
+    activeStation.icyMetaUrl,
+  ]);
 
-  const activeLiveTrack =
-    activeStation.bbcServiceId && liveTrack?.serviceId === activeStation.bbcServiceId
-      ? liveTrack.text
-      : null;
+  const activeLiveTrack = liveTrack?.stationId === activeStation.id ? liveTrack.text : null;
 
   useEffect(() => {
     activeSourceRef.current = activeAudioSource;
     const isRadioPlaying = activeAudioSource === 'radio' && radioStatus === 'playing';
     onRadioLiveChange(isRadioPlaying);
-    const stationTrack =
-      activeLiveTrack ||
-      `${activeStation.nowPlaying.artist} — ${activeStation.nowPlaying.track}`;
+    const stationTrack = activeLiveTrack || activeStation.subtitle;
     if (activeAudioSource === 'radio') {
       onMediaStateChange(
         `${activeStation.name} • ${stationTrack}`,
@@ -309,8 +416,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
     activeAudioSource,
     radioStatus,
     activeStation.name,
-    activeStation.nowPlaying.artist,
-    activeStation.nowPlaying.track,
+    activeStation.subtitle,
     activeLiveTrack,
     localPlaying,
     localTracks,
@@ -1491,7 +1597,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                     onClick={() => setMediaMode(id)}
                     title={label}
                     aria-label={label}
-                    className={`group flex items-center justify-center rounded-lg py-1.5 px-2.5 text-[11px] font-semibold transition-all duration-300 cursor-pointer ${
+                    className={`btn-shine group flex items-center justify-center rounded-lg py-1.5 px-2.5 text-[11px] font-semibold transition-all duration-300 cursor-pointer ${
                       active
                         ? id === 'spotify'
                           ? 'bg-[#1DB954]/20 text-[#1ed760] border border-[#1DB954]/40 shadow-sm'
@@ -1524,17 +1630,25 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                 {/* Featured One-Click Active Station */}
                 <button
                   onClick={() => handleToggleStation(activeStation)}
-                  className={`group flex w-full items-center gap-3.5 rounded-2xl border p-3 text-left transition cursor-pointer ${
+                  className={`btn-shine group flex w-full items-center gap-3.5 rounded-2xl border p-3 text-left transition cursor-pointer ${
                     activeAudioSource === 'radio' && (radioStatus === 'playing' || radioStatus === 'loading')
-                      ? 'border-pink-500/50 bg-gradient-to-r from-pink-600/25 via-fuchsia-600/15 to-black/40 shadow-lg'
-                      : 'border-white/15 bg-white/[0.05] hover:border-white/30 hover:bg-white/10'
+                      ? theme === 'volt'
+                        ? 'border-[#e8f500]/55 bg-gradient-to-r from-[#e8f500]/20 via-[#e8f500]/8 to-[#121215]/90 shadow-lg'
+                        : theme === 'obsidian-luxe'
+                          ? 'border-[#d4b483]/50 bg-gradient-to-r from-[#d4b483]/20 via-[#9a7b4f]/12 to-black/50 shadow-lg'
+                          : 'border-pink-500/50 bg-gradient-to-r from-pink-600/25 via-fuchsia-600/15 to-black/40 shadow-lg'
+                      : theme === 'volt'
+                        ? 'border-white/12 bg-[#141417] hover:border-[#e8f500]/40 hover:bg-[#1a1a1f]'
+                        : 'border-white/15 bg-white/[0.05] hover:border-white/30 hover:bg-white/10'
                   }`}
                 >
                   <div
                     className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl font-black tracking-tight text-xs text-center whitespace-pre-line shadow-md ${
                       theme === 'obsidian-luxe'
                         ? 'bg-gradient-to-br from-[#2a241b] via-[#171410] to-[#0b0a08] text-[#f0d9b5] border border-[#d4b483]/30'
-                        : `bg-gradient-to-br ${activeStation.gradient} text-white`
+                        : theme === 'volt'
+                          ? 'bg-gradient-to-br from-[#232414] via-[#151518] to-[#0b0b0d] text-[#e8f500] border border-[#e8f500]/35'
+                          : `bg-gradient-to-br ${activeStation.gradient} text-white`
                     }`}
                   >
                     {activeStation.shortName}
@@ -1553,9 +1667,8 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                       {activeAudioSource === 'radio' && radioStatus === 'loading'
                         ? 'Connecting to live stream...'
                         : activeAudioSource === 'radio' && radioStatus === 'error'
-                          ? 'Stream unavailable — tap to retry'
-                          : activeLiveTrack ||
-                            `${activeStation.nowPlaying.artist} — ${activeStation.nowPlaying.track}`}
+                          ? activeLiveTrack || 'Stream unavailable — tap to retry'
+                          : activeLiveTrack || activeStation.subtitle}
                     </div>
                   </div>
                   {/* Apple-like equalizer visualizer */}
@@ -1574,8 +1687,12 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                           key={idx}
                           className={`flex-1 rounded-full transition-all duration-300 ${
                             isPlayingNow
-                              ? 'apple-eq-bar bg-white/85'
-                              : 'bg-white/25'
+                              ? theme === 'volt'
+                                ? 'apple-eq-bar bg-[#e8f500]'
+                                : 'apple-eq-bar bg-white/85'
+                              : theme === 'volt'
+                                ? 'bg-[#e8f500]/25'
+                                : 'bg-white/25'
                           }`}
                           style={{
                             height: isPlayingNow ? height : '28%',
@@ -1585,7 +1702,11 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                       );
                     })}
                   </div>
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-black shadow-md group-hover:scale-105 active:scale-95 transition">
+                  <div
+                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-md group-hover:scale-105 active:scale-95 transition ${
+                      theme === 'volt' ? 'bg-[#e8f500] text-black' : 'bg-white text-black'
+                    }`}
+                  >
                     {activeAudioSource === 'radio' && radioStatus === 'loading' ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
                     ) : activeAudioSource === 'radio' && radioStatus === 'playing' ? (
@@ -1616,11 +1737,19 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                   <button
                     type="button"
                     onClick={toggleFrostVisualizer}
-                    className="flex w-full items-center justify-between rounded-xl bg-white/[0.03] px-3 py-2 text-[11px] font-medium text-[#d4b483] hover:bg-white/[0.06] transition cursor-pointer"
+                    className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-[11px] font-medium transition cursor-pointer ${
+                      theme === 'volt'
+                        ? 'border border-white/10 bg-[#141417] text-[#e8f500] hover:bg-[#1a1a1f]'
+                        : 'bg-white/[0.03] text-[#d4b483] hover:bg-white/[0.06]'
+                    }`}
                     aria-label="Show Frost Visualizer"
                   >
                     <span>Frost Visualizer Hidden</span>
-                    <span className="inline-flex items-center gap-1 text-[#f0d9b5]">
+                    <span
+                      className={`inline-flex items-center gap-1 ${
+                        theme === 'volt' ? 'text-[#f4ff66]' : 'text-[#f0d9b5]'
+                      }`}
+                    >
                       <Eye className="h-3.5 w-3.5" />
                       <span>Show</span>
                     </span>
@@ -1633,6 +1762,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                     const isSelected = activeStation.id === station.id;
                     const isPlayingThis = isSelected && activeAudioSource === 'radio' && radioStatus === 'playing';
                     const isLuxe = theme === 'obsidian-luxe';
+                    const isVolt = theme === 'volt';
                     return (
                       <button
                         key={station.id}
@@ -1644,10 +1774,14 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                           isSelected
                             ? isLuxe
                               ? 'border-[#d4b483]/45 bg-[#d4b483]/14 text-[#f0d9b5] font-semibold'
-                              : 'border-white/35 bg-white/16 text-white font-semibold'
+                              : isVolt
+                                ? 'border-[#e8f500]/50 bg-[#e8f500]/14 text-[#e8f500] font-semibold'
+                                : 'border-white/35 bg-white/16 text-white font-semibold'
                             : isLuxe
                               ? 'border-white/[0.06] bg-white/[0.03] text-zinc-200 hover:bg-white/[0.07]'
-                              : 'border-white/12 bg-white/[0.05] text-zinc-200 hover:bg-white/10'
+                              : isVolt
+                                ? 'border-white/10 bg-[#141417] text-zinc-200 hover:border-[#e8f500]/30 hover:bg-[#1a1a1f]'
+                                : 'border-white/12 bg-white/[0.05] text-zinc-200 hover:bg-white/10'
                         }`}
                       >
                         <div className="flex items-center gap-2 min-w-0">
@@ -1655,7 +1789,9 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                             className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[8px] font-black leading-none text-center whitespace-pre-line shadow-sm ${
                               isLuxe
                                 ? 'bg-gradient-to-br from-[#282219] via-[#15120e] to-[#0a0908] text-[#e8cfa2] border border-[#d4b483]/25'
-                                : `bg-gradient-to-br ${station.gradient} text-white`
+                                : isVolt
+                                  ? 'bg-gradient-to-br from-[#232414] via-[#141417] to-[#0b0b0d] text-[#e8f500] border border-[#e8f500]/30'
+                                  : `bg-gradient-to-br ${station.gradient} text-white`
                             }`}
                           >
                             {station.shortName}
@@ -1917,26 +2053,204 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
               </div>
             )}
 
+            {/* Collapsible 5-Band Web Audio Equaliser Panel */}
+            {showEqualizer && (
+              <div
+                className={`ui-enter-up flex flex-col gap-2.5 rounded-2xl border p-3 ${
+                  theme === 'volt'
+                    ? 'border-[#e8f500]/25 bg-[#121215]/95'
+                    : theme === 'obsidian-luxe'
+                      ? 'border-[#d4b483]/25 bg-[#0c0b0a]/95'
+                      : 'border-white/15 bg-black/70'
+                }`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5">
+                    <SlidersHorizontal
+                      className={`h-3.5 w-3.5 ${
+                        theme === 'volt'
+                          ? 'text-[#e8f500]'
+                          : theme === 'obsidian-luxe'
+                            ? 'text-[#d4b483]'
+                            : 'text-white'
+                      }`}
+                    />
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-zinc-200">
+                      5-Band Equaliser
+                    </span>
+                    {eqPreset === 'Custom' && (
+                      <span className="rounded-full bg-white/10 px-2 py-0.5 text-[9px] font-semibold text-zinc-300">
+                        Custom
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1">
+                    {EQ_PRESETS.map((preset) => {
+                      const active = eqPreset === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => {
+                            setEqPreset(preset.id);
+                            setEqGains([...preset.gains]);
+                          }}
+                          className={`btn-shine rounded-full px-2.5 py-0.5 text-[10px] font-semibold transition cursor-pointer ${
+                            active
+                              ? theme === 'volt'
+                                ? 'bg-[#e8f500] text-black'
+                                : theme === 'obsidian-luxe'
+                                  ? 'bg-[#d4b483] text-black'
+                                  : 'bg-white text-black'
+                              : 'border border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/10 hover:text-white'
+                          }`}
+                        >
+                          {preset.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-5 gap-2 pt-1">
+                  {EQ_BANDS.map((band, idx) => {
+                    const gain = eqGains[idx] ?? 0;
+                    const formattedGain = `${gain > 0 ? `+${gain}` : gain} dB`;
+                    return (
+                      <div
+                        key={band.label}
+                        className="flex flex-col items-center gap-1.5 rounded-xl border border-white/10 bg-black/35 px-1.5 py-2"
+                      >
+                        <span
+                          className={`text-[10px] font-bold tabular-nums ${
+                            gain === 0
+                              ? 'text-zinc-400'
+                              : theme === 'volt'
+                                ? 'text-[#e8f500]'
+                                : theme === 'obsidian-luxe'
+                                  ? 'text-[#f0d9b5]'
+                                  : 'text-white'
+                          }`}
+                        >
+                          {formattedGain}
+                        </span>
+                        <input
+                          type="range"
+                          min={-12}
+                          max={12}
+                          step={1}
+                          value={gain}
+                          onChange={(e) => {
+                            const nextVal = Number(e.target.value);
+                            setEqPreset('Custom');
+                            setEqGains((prev) => prev.map((g, i) => (i === idx ? nextVal : g)));
+                          }}
+                          aria-label={`${band.label} EQ gain`}
+                          className={`w-full cursor-pointer h-1 ${
+                            theme === 'volt'
+                              ? 'accent-[#e8f500]'
+                              : theme === 'obsidian-luxe'
+                                ? 'accent-[#d4b483]'
+                                : 'accent-white'
+                          }`}
+                        />
+                        <span className="text-[10px] font-medium text-zinc-400">
+                          {band.label}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Shared Master Volume Bar */}
-            <div className="flex items-center justify-between border-t border-white/10 pt-2.5">
-              <span className="text-[11px] text-zinc-400">
-                {activeAudioSource === 'radio'
-                  ? `${activeStation.name} Live`
-                  : activeAudioSource === 'local-music'
-                    ? 'Local Audio'
-                    : 'Master Volume'}
-              </span>
-              <div className="flex items-center gap-2 w-32">
-                <Volume2 className="h-4 w-4 text-zinc-400 shrink-0" />
+            <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="truncate text-[11px] text-zinc-400">
+                  {activeAudioSource === 'radio'
+                    ? `${activeStation.name} Live`
+                    : activeAudioSource === 'local-music'
+                      ? 'Local Audio'
+                      : 'Master Volume'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowEqualizer((v) => !v)}
+                  aria-label="Toggle Equaliser"
+                  aria-pressed={showEqualizer}
+                  className={`btn-shine inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition cursor-pointer ${
+                    showEqualizer
+                      ? theme === 'volt'
+                        ? 'border-[#e8f500]/60 bg-[#e8f500]/20 text-[#e8f500]'
+                        : theme === 'obsidian-luxe'
+                          ? 'border-[#d4b483]/60 bg-[#d4b483]/20 text-[#f0d9b5]'
+                          : 'border-white/40 bg-white/15 text-white'
+                      : 'border-white/10 bg-white/[0.05] text-zinc-300 hover:bg-white/15 hover:text-white'
+                  }`}
+                >
+                  <SlidersHorizontal className="h-3 w-3" />
+                  <span>EQ</span>
+                </button>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => onChangeVolume(volume > 0 ? 0 : 75)}
+                  className="btn-shine flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/[0.06] text-zinc-200 hover:bg-white/15 transition cursor-pointer"
+                  aria-label="Mute or unmute audio"
+                  title={volume === 0 ? 'Unmute' : 'Mute'}
+                >
+                  {volume === 0 ? (
+                    <VolumeX className="h-3.5 w-3.5 text-red-400" />
+                  ) : (
+                    <Volume2
+                      className={`h-3.5 w-3.5 ${
+                        theme === 'volt'
+                          ? 'text-[#e8f500]'
+                          : theme === 'obsidian-luxe'
+                            ? 'text-[#d4b483]'
+                            : 'text-zinc-200'
+                      }`}
+                    />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeVolume(Math.max(0, volume - 10))}
+                  className="btn-shine flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/[0.06] text-zinc-200 hover:bg-white/15 transition cursor-pointer"
+                  aria-label="Volume down"
+                  title="Volume down"
+                >
+                  <Minus className="h-3.5 w-3.5" />
+                </button>
                 <input
                   type="range"
                   min={0}
                   max={100}
                   value={volume}
                   onChange={(e) => onChangeVolume(Number(e.target.value))}
-                  className="w-full accent-white cursor-pointer h-1"
+                  className={`w-24 sm:w-28 cursor-pointer h-1 ${
+                    theme === 'volt'
+                      ? 'accent-[#e8f500]'
+                      : theme === 'obsidian-luxe'
+                        ? 'accent-[#d4b483]'
+                        : 'accent-white'
+                  }`}
                   aria-label="Volume"
                 />
+                <button
+                  type="button"
+                  onClick={() => onChangeVolume(Math.min(100, volume + 10))}
+                  className="btn-shine flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/[0.06] text-zinc-200 hover:bg-white/15 transition cursor-pointer"
+                  aria-label="Volume up"
+                  title="Volume up"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                </button>
+                <span className="w-8 text-right text-[11px] font-semibold text-zinc-300 tabular-nums">
+                  {volume}%
+                </span>
               </div>
             </div>
           </div>

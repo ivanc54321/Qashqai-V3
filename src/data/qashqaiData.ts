@@ -10,6 +10,8 @@ export interface RadioStation {
   gradient: string;
   streams: string[];
   bbcServiceId?: string;
+  planetRadioCode?: string;
+  icyMetaUrl?: string;
 }
 
 export const RADIO_STATIONS: RadioStation[] = [
@@ -36,6 +38,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     nowPlaying: { artist: 'Stormzy', track: 'Vossi Bop' },
     category: 'urban',
     gradient: 'from-emerald-500 via-teal-600 to-zinc-900',
+    icyMetaUrl: 'https://media-ice.musicradio.com/CapitalXTRALondonMP3',
     streams: [
       'https://media-the.musicradio.com/CapitalXTRALondonMP3',
       'https://media-ice.musicradio.com/CapitalXTRANationalMP3',
@@ -50,6 +53,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     nowPlaying: { artist: '50 Cent', track: 'In Da Club' },
     category: 'urban',
     gradient: 'from-amber-500 via-orange-600 to-zinc-900',
+    icyMetaUrl: 'https://media-ice.musicradio.com/CapitalXTRAReloadedMP3',
     streams: [
       'https://media-ice.musicradio.com/CapitalXTRAReloadedMP3',
       'https://media-ssl.musicradio.com/CapitalXTRAReloadedMP3',
@@ -63,6 +67,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     nowPlaying: { artist: 'Craig David', track: '7 Days' },
     category: 'urban',
     gradient: 'from-violet-500 via-purple-600 to-indigo-900',
+    planetRadioCode: 'ki2',
     streams: [
       'https://stream-al.planetradio.co.uk/kisstory.aac',
       'https://stream-mz.planetradio.co.uk/kisstory.aac',
@@ -77,6 +82,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     nowPlaying: { artist: 'Fred again..', track: 'Delilah' },
     category: 'urban',
     gradient: 'from-cyan-500 via-sky-600 to-blue-900',
+    planetRadioCode: 'ki3',
     streams: [
       'https://stream-al.planetradio.co.uk/kissfresh.aac',
       'https://edge-bauerall-01-gos2.sharp-stream.com/kissfresh.aac',
@@ -90,6 +96,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     nowPlaying: { artist: 'Skepta', track: 'Shutdown' },
     category: 'urban',
     gradient: 'from-slate-600 via-zinc-800 to-black',
+    icyMetaUrl: 'https://admin.stream.rinse.fm/proxy/rinse_uk/stream',
     streams: ['https://admin.stream.rinse.fm/proxy/rinse_uk/stream'],
   },
   {
@@ -100,6 +107,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     nowPlaying: { artist: 'Jazmine Sullivan', track: 'Pick Up Your Feelings' },
     category: 'urban',
     gradient: 'from-orange-500 via-rose-600 to-purple-950',
+    icyMetaUrl: 'https://listen-misoul.sharp-stream.com/462_mi_soul_128_mp3',
     streams: ['https://listen-misoul.sharp-stream.com/462_mi_soul_128_mp3'],
   },
   {
@@ -110,6 +118,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     nowPlaying: { artist: 'Dave', track: 'Sprinter' },
     category: 'urban',
     gradient: 'from-yellow-500 via-amber-600 to-zinc-900',
+    icyMetaUrl: 'https://radio.canstream.co.uk:8022/live.mp3',
     streams: ['https://radio.canstream.co.uk:8022/live.mp3'],
   },
   // Mainstream UK Hits
@@ -121,6 +130,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     nowPlaying: { artist: 'Dua Lipa', track: 'Houdini' },
     category: 'mainstream',
     gradient: 'from-blue-500 via-indigo-600 to-blue-950',
+    icyMetaUrl: 'https://media-ice.musicradio.com/CapitalMP3',
     streams: [
       'https://media-ice.musicradio.com/CapitalMP3',
       'https://media-ssl.musicradio.com/CapitalMP3',
@@ -134,6 +144,7 @@ export const RADIO_STATIONS: RadioStation[] = [
     nowPlaying: { artist: 'Calvin Harris', track: 'Miracle' },
     category: 'mainstream',
     gradient: 'from-rose-500 via-red-600 to-rose-950',
+    icyMetaUrl: 'https://media-ice.musicradio.com/HeartKentMP3',
     streams: [
       'https://media-ice.musicradio.com/HeartKentMP3',
       'https://media-ssl.musicradio.com/HeartKentMP3',

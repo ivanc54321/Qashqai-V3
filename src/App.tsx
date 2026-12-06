@@ -852,14 +852,8 @@ export function App() {
           </header>
         )}
 
-        {/* Infotainment Panel (Classic Split-screen OR Hidden Audio Host in Luxe/AGAMA Hub) */}
-        {(isLuxe || isAgama || isVolt) && !showMobileLanding ? (
-          menuCollapsed ? (
-            <div className="hidden" aria-hidden="true">
-              {menuStripNode}
-            </div>
-          ) : null
-        ) : (
+        {/* Infotainment Panel (Classic Split-screen; Luxe/AGAMA/Volt host menuStripNode directly) */}
+        {(isLuxe || isAgama || isVolt) && !showMobileLanding ? null : (
           <section
             className={`absolute z-20 flex flex-col origin-bottom transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               showMobileLanding ? 'hidden' : ''
@@ -922,8 +916,10 @@ export function App() {
           onToggleTheme={handleToggleTheme}
           onSelectTheme={setTheme}
           layoutMode={layoutMode}
+          volume={volume}
+          onChangeVolume={setVolume}
         >
-          {!menuCollapsed ? menuStripNode : null}
+          {menuStripNode}
         </ObsidianLuxeCockpit>
       )}
 
@@ -959,7 +955,7 @@ export function App() {
           onToggleTheme={handleToggleTheme}
           layoutMode={layoutMode}
         >
-          {!menuCollapsed ? menuStripNode : null}
+          {menuStripNode}
         </AgamaCockpit>
       )}
 
@@ -986,8 +982,11 @@ export function App() {
           assistantOpen={assistantOpen}
           onToggleAssistant={() => setAssistantOpen((o) => !o)}
           onToggleTheme={handleToggleTheme}
+          layoutMode={layoutMode}
+          volume={volume}
+          onChangeVolume={setVolume}
         >
-          {!menuCollapsed ? menuStripNode : null}
+          {menuStripNode}
         </VoltMobileCockpit>
       )}
 

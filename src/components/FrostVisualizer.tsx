@@ -99,6 +99,7 @@ export const FrostVisualizer: React.FC<FrostVisualizerProps> = ({
       }
 
       const isLuxe = theme === 'obsidian-luxe';
+      const isVolt = theme === 'volt';
 
       const drawSplineLayer = (
         source: Float32Array,
@@ -146,11 +147,11 @@ export const FrostVisualizer: React.FC<FrostVisualizerProps> = ({
         ctx.fillStyle = hGrad;
         ctx.fill();
 
-        // Vertical mist fade toward the bottom so the wave dissolves into the obsidian surface
+        // Vertical mist fade toward the bottom so the wave dissolves into the dark surface
         const vMask = ctx.createLinearGradient(0, baseLine - maxPeak, 0, baseLine);
         vMask.addColorStop(0, 'rgba(0, 0, 0, 0)');
         vMask.addColorStop(0.65, 'rgba(0, 0, 0, 0.25)');
-        vMask.addColorStop(1, 'rgba(6, 6, 7, 0.88)');
+        vMask.addColorStop(1, isVolt ? 'rgba(11, 11, 13, 0.9)' : 'rgba(6, 6, 7, 0.88)');
         ctx.fillStyle = vMask;
         ctx.fill();
 
@@ -180,13 +181,21 @@ export const FrostVisualizer: React.FC<FrostVisualizerProps> = ({
               [0.82, 'rgba(138, 106, 62, 0.16)'],
               [1, 'rgba(0, 0, 0, 0)'],
             ]
-          : [
-              [0, 'rgba(0, 0, 0, 0)'],
-              [0.2, 'rgba(56, 189, 248, 0.14)'],
-              [0.5, 'rgba(192, 224, 192, 0.24)'],
-              [0.8, 'rgba(56, 189, 248, 0.14)'],
-              [1, 'rgba(0, 0, 0, 0)'],
-            ],
+          : isVolt
+            ? [
+                [0, 'rgba(0, 0, 0, 0)'],
+                [0.18, 'rgba(180, 195, 16, 0.16)'],
+                [0.5, 'rgba(232, 245, 0, 0.26)'],
+                [0.82, 'rgba(180, 195, 16, 0.16)'],
+                [1, 'rgba(0, 0, 0, 0)'],
+              ]
+            : [
+                [0, 'rgba(0, 0, 0, 0)'],
+                [0.2, 'rgba(56, 189, 248, 0.14)'],
+                [0.5, 'rgba(192, 224, 192, 0.24)'],
+                [0.8, 'rgba(56, 189, 248, 0.14)'],
+                [1, 'rgba(0, 0, 0, 0)'],
+              ],
         null,
         22
       );
@@ -205,14 +214,28 @@ export const FrostVisualizer: React.FC<FrostVisualizerProps> = ({
               [0.85, 'rgba(154, 123, 79, 0.28)'],
               [1, 'rgba(0, 0, 0, 0)'],
             ]
-          : [
-              [0, 'rgba(0, 0, 0, 0)'],
-              [0.2, 'rgba(125, 211, 252, 0.28)'],
-              [0.5, 'rgba(192, 224, 192, 0.48)'],
-              [0.8, 'rgba(125, 211, 252, 0.28)'],
-              [1, 'rgba(0, 0, 0, 0)'],
-            ],
-        isLuxe ? 'rgba(240, 217, 181, 0.42)' : 'rgba(214, 244, 224, 0.42)',
+          : isVolt
+            ? [
+                [0, 'rgba(0, 0, 0, 0)'],
+                [0.15, 'rgba(170, 185, 12, 0.26)'],
+                [0.38, 'rgba(232, 245, 0, 0.46)'],
+                [0.52, 'rgba(248, 255, 160, 0.54)'],
+                [0.68, 'rgba(232, 245, 0, 0.46)'],
+                [0.85, 'rgba(170, 185, 12, 0.26)'],
+                [1, 'rgba(0, 0, 0, 0)'],
+              ]
+            : [
+                [0, 'rgba(0, 0, 0, 0)'],
+                [0.2, 'rgba(125, 211, 252, 0.28)'],
+                [0.5, 'rgba(192, 224, 192, 0.48)'],
+                [0.8, 'rgba(125, 211, 252, 0.28)'],
+                [1, 'rgba(0, 0, 0, 0)'],
+              ],
+        isLuxe
+          ? 'rgba(240, 217, 181, 0.42)'
+          : isVolt
+            ? 'rgba(232, 245, 0, 0.48)'
+            : 'rgba(214, 244, 224, 0.42)',
         14
       );
 
@@ -228,13 +251,21 @@ export const FrostVisualizer: React.FC<FrostVisualizerProps> = ({
               [0.75, 'rgba(212, 180, 131, 0.18)'],
               [1, 'rgba(0, 0, 0, 0)'],
             ]
-          : [
-              [0, 'rgba(0, 0, 0, 0)'],
-              [0.25, 'rgba(192, 224, 192, 0.18)'],
-              [0.5, 'rgba(255, 255, 255, 0.34)'],
-              [0.75, 'rgba(192, 224, 192, 0.18)'],
-              [1, 'rgba(0, 0, 0, 0)'],
-            ],
+          : isVolt
+            ? [
+                [0, 'rgba(0, 0, 0, 0)'],
+                [0.25, 'rgba(232, 245, 0, 0.18)'],
+                [0.5, 'rgba(252, 255, 200, 0.36)'],
+                [0.75, 'rgba(232, 245, 0, 0.18)'],
+                [1, 'rgba(0, 0, 0, 0)'],
+              ]
+            : [
+                [0, 'rgba(0, 0, 0, 0)'],
+                [0.25, 'rgba(192, 224, 192, 0.18)'],
+                [0.5, 'rgba(255, 255, 255, 0.34)'],
+                [0.75, 'rgba(192, 224, 192, 0.18)'],
+                [1, 'rgba(0, 0, 0, 0)'],
+              ],
         null,
         0
       );
@@ -245,18 +276,21 @@ export const FrostVisualizer: React.FC<FrostVisualizerProps> = ({
   }, [isPlaying, isLoading, theme]);
 
   const isLuxe = theme === 'obsidian-luxe';
+  const isVolt = theme === 'volt';
 
   return (
     <div
       className={`relative w-full h-32 sm:h-40 overflow-hidden rounded-2xl ${
         isLuxe
           ? 'bg-gradient-to-b from-[#0d0d0f] to-[#060607]'
-          : 'border border-white/10 bg-gradient-to-b from-slate-950/90 to-black/95'
+          : isVolt
+            ? 'border border-white/10 bg-gradient-to-b from-[#16161a] to-[#0b0b0d]'
+            : 'border border-white/10 bg-gradient-to-b from-slate-950/90 to-black/95'
       }`}
       aria-label="Frost Audio Visualizer"
     >
       <div className="pointer-events-none absolute top-2.5 left-3.5 right-3.5 z-10 flex items-center justify-between text-[10px] font-medium tracking-wider uppercase">
-        <span className={isLuxe ? 'text-[#d4b483]' : 'text-[#c0e0c0]'}>
+        <span className={isLuxe ? 'text-[#d4b483]' : isVolt ? 'text-[#e8f500]' : 'text-[#c0e0c0]'}>
           Frost Visualizer
         </span>
         <div className="flex items-center gap-2 min-w-0">

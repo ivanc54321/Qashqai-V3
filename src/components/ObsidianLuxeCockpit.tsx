@@ -12,11 +12,13 @@ import {
   ListMusic,
   Menu,
   Mic,
+  Minus,
   Navigation,
   Palette,
   PanelBottomClose,
   Pause,
   Play,
+  Plus,
   Radio,
   Repeat,
   Route,
@@ -64,6 +66,8 @@ export interface ObsidianLuxeCockpitProps {
   onToggleTheme: () => void;
   onSelectTheme: (theme: DashboardTheme) => void;
   layoutMode: LayoutMode;
+  volume: number;
+  onChangeVolume: (next: number) => void;
   children?: React.ReactNode;
 }
 
@@ -94,6 +98,8 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
   theme,
   onSelectTheme,
   layoutMode,
+  volume,
+  onChangeVolume,
   children,
 }) => {
   const [now, setNow] = useState(() => new Date());
@@ -299,7 +305,7 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
               </div>
 
               {/* Bottom ~62%: Compact Petrol/Distance Strip + Full-Width Nav/AI Card */}
-              <div className="pointer-events-auto flex flex-1 min-h-0 flex-col gap-2">
+              <div className="pointer-events-auto ui-enter-up stagger-1 flex flex-1 min-h-0 flex-col gap-2">
                 <div className="flex shrink-0 items-center justify-between gap-3 rounded-xl obsidian-card px-3 py-2">
                   <div className="flex flex-1 items-center gap-2 min-w-0">
                     <Fuel className="h-3.5 w-3.5 shrink-0 text-[#d4b483]" />
@@ -342,7 +348,7 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
             <>
               <div className="grid flex-1 min-h-0 grid-cols-12 gap-2.5 sm:gap-3">
                 {/* Left Column (~42%): Dark Vector Navigation Map */}
-                <div className="pointer-events-auto col-span-5 hidden sm:block min-h-0">
+                <div className="pointer-events-auto ui-enter-up stagger-1 col-span-5 hidden sm:block min-h-0">
                   <ObsidianNavMap
                     onOpenMap={() => onSelectTab('navigation')}
                     onOpenAiChat={onToggleAssistant}
@@ -351,11 +357,11 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
                 </div>
 
                 {/* Center Column (~16%): Two Stacked Service Tiles */}
-                <div className="pointer-events-auto col-span-4 sm:col-span-2 flex flex-col gap-2.5 sm:gap-3 min-h-0">
+                <div className="pointer-events-auto ui-enter-up stagger-2 col-span-4 sm:col-span-2 flex flex-col gap-2.5 sm:gap-3 min-h-0">
                   <button
                     type="button"
                     onClick={() => onSelectTab('carInfo')}
-                    className="relative flex flex-1 flex-col items-start justify-between overflow-hidden rounded-2xl obsidian-card p-3 text-left transition hover:brightness-110 cursor-pointer"
+                    className="btn-shine relative flex flex-1 flex-col items-start justify-between overflow-hidden rounded-2xl obsidian-card p-3 text-left transition hover:brightness-110 cursor-pointer"
                   >
                     <div className="relative z-10 w-full">
                       <div className="text-xs sm:text-[13px] font-medium text-[#f1ede6]">
@@ -410,7 +416,7 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectTab('camera')}
-                    className="relative flex flex-1 flex-col items-start justify-between overflow-hidden rounded-2xl obsidian-card p-3 text-left transition hover:brightness-110 cursor-pointer"
+                    className="btn-shine relative flex flex-1 flex-col items-start justify-between overflow-hidden rounded-2xl obsidian-card p-3 text-left transition hover:brightness-110 cursor-pointer"
                   >
                     <div className="relative z-10">
                       <div className="flex items-center gap-1.5 text-xs sm:text-[13px] font-medium text-[#f1ede6]">
@@ -434,7 +440,7 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
                 </div>
 
                 {/* Right Column (~42%): Pure Unobstructed 3D Qashqai Showcase (seamless, borderless) */}
-                <div className="pointer-events-none col-span-8 sm:col-span-5 relative flex flex-col justify-between rounded-2xl bg-gradient-to-br from-transparent via-transparent to-black/45 p-3.5 sm:p-4">
+                <div className="pointer-events-none ui-enter-up stagger-3 col-span-8 sm:col-span-5 relative flex flex-col justify-between rounded-2xl bg-gradient-to-br from-transparent via-transparent to-black/45 p-3.5 sm:p-4">
                   {/* Top-Left Greeting & Live Weather */}
                   <div className="relative z-10">
                     <div className="text-sm sm:text-base font-medium tracking-tight text-[#f5f2ec]">
@@ -467,9 +473,13 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
               </div>
             </>
           )
-        ) : (
-          /* Slide-Out Sub-Panel (on vertical mobile, reserves top 38% for the 3D car) */
-          <div className="flex flex-1 min-h-0 flex-col">
+        ) : null}
+
+        {/* Slide-Out Sub-Panel — always mounted so audio keeps playing when minimised */}
+        <div
+          aria-hidden={isBentoHome}
+          className={`${!isBentoHome || isMinimizing ? 'flex flex-1 min-h-0 flex-col' : 'hidden'}`}
+        >
             {isVerticalMobile && (
               <div className="pointer-events-none h-[38%] shrink-0" aria-hidden="true" />
             )}
@@ -512,7 +522,7 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
                   <button
                     type="button"
                     onClick={handleMinimizeToDock}
-                    className="rounded-lg bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-[#e5dfd3] hover:bg-white/10 transition cursor-pointer"
+                    className="btn-shine rounded-lg bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-[#e5dfd3] hover:bg-white/10 transition cursor-pointer"
                   >
                     ← Cockpit
                   </button>
@@ -523,7 +533,6 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
               </div>
             </div>
           </div>
-        )}
       </div>
 
       {/* Bottom Stack: Toggleable Media Bar + Slide-Up Controls Drawer + Minimal Metallic Climate Dock */}
@@ -638,9 +647,47 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
               )}
             </button>
 
-            {/* Right Timestamp */}
-            <div className="relative z-10 shrink-0 text-[11px] font-medium tabular-nums text-[#d6d2ca]">
-              {formatMmSs(elapsedSec)} / 04:20
+            {/* Right Volume Buttons & Timestamp */}
+            <div className="relative z-10 flex shrink-0 items-center gap-2">
+              <div className="flex items-center gap-1 rounded-full border border-white/10 bg-white/[0.04] px-1.5 py-0.5">
+                <button
+                  type="button"
+                  onClick={() => onChangeVolume(volume > 0 ? 0 : 75)}
+                  className="btn-shine flex h-6 w-6 items-center justify-center rounded-full text-[#d4b483] hover:bg-white/10 transition cursor-pointer"
+                  aria-label="Mute or unmute audio"
+                  title={volume === 0 ? 'Unmute' : 'Mute'}
+                >
+                  {volume === 0 ? (
+                    <VolumeX className="h-3 w-3 text-red-400" />
+                  ) : (
+                    <Volume2 className="h-3 w-3 text-[#d4b483]" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onChangeVolume(Math.max(0, volume - 10))}
+                  className="btn-shine flex h-6 w-6 items-center justify-center rounded-full text-[#e5e2dc] hover:bg-white/10 transition cursor-pointer"
+                  aria-label="Volume down"
+                  title="Volume down"
+                >
+                  <Minus className="h-3 w-3" />
+                </button>
+                <span className="min-w-[28px] text-center text-[10px] font-semibold text-[#f1ede6] tabular-nums">
+                  {volume}%
+                </span>
+                <button
+                  type="button"
+                  onClick={() => onChangeVolume(Math.min(100, volume + 10))}
+                  className="btn-shine flex h-6 w-6 items-center justify-center rounded-full text-[#e5e2dc] hover:bg-white/10 transition cursor-pointer"
+                  aria-label="Volume up"
+                  title="Volume up"
+                >
+                  <Plus className="h-3 w-3" />
+                </button>
+              </div>
+              <span className="hidden sm:inline text-[11px] font-medium tabular-nums text-[#d6d2ca]">
+                {formatMmSs(elapsedSec)} / 04:20
+              </span>
             </div>
           </div>
         </div>
@@ -678,7 +725,7 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
                       onSelectTab(key);
                       setBottomDrawerOpen(false);
                     }}
-                    className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-medium transition cursor-pointer ${
+                    className={`btn-shine inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-medium transition cursor-pointer ${
                       isActive
                         ? 'bg-[#d4b483]/20 text-[#f0d9b5]'
                         : 'bg-white/[0.04] text-[#b5afa5] hover:bg-white/[0.08] hover:text-white'
@@ -696,7 +743,7 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
               <button
                 type="button"
                 onClick={onToggleAssistant}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-medium transition cursor-pointer ${
+                className={`btn-shine inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-medium transition cursor-pointer ${
                   assistantOpen
                     ? 'bg-[#d4b483]/20 text-[#f0d9b5]'
                     : 'bg-white/[0.04] text-[#e5e2dc] hover:bg-white/10'
@@ -708,7 +755,7 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
               <button
                 type="button"
                 onClick={handleToggleVoiceMute}
-                className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-medium transition cursor-pointer ${
+                className={`btn-shine inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[11px] font-medium transition cursor-pointer ${
                   voiceMuted
                     ? 'bg-[#d4b483]/20 text-[#f0d9b5]'
                     : 'bg-white/[0.04] text-[#b5afa5] hover:bg-white/10 hover:text-white'
@@ -749,7 +796,7 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
                       onSelectTheme(id);
                       setBottomDrawerOpen(false);
                     }}
-                    className={`shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
+                    className={`btn-shine shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
                       isSelected
                         ? 'bg-[#d4b483]/20 text-[#f0d9b5]'
                         : 'bg-white/[0.04] text-[#b5afa5] hover:bg-white/[0.08] hover:text-white'

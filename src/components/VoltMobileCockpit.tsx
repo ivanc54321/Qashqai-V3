@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Armchair,
   ArrowUpRight,
@@ -10,14 +10,19 @@ import {
   MapPin,
   Menu,
   Mic,
+  Minus,
   Navigation,
   Palette,
   Pause,
   Play,
+  Plus,
   SkipForward,
   Star,
+  Volume2,
+  VolumeX,
 } from 'lucide-react';
 import type { TabKey } from './MenuStrip';
+import type { LayoutMode } from './CarScene';
 
 type VoltScreen = 'splash' | 'home' | 'detail';
 type VoltCategory = 'all' | 'media' | 'navigation' | 'carInfo' | 'interior' | 'engine';
@@ -36,6 +41,9 @@ export interface VoltMobileCockpitProps {
   assistantOpen: boolean;
   onToggleAssistant: () => void;
   onToggleTheme: () => void;
+  layoutMode: LayoutMode;
+  volume: number;
+  onChangeVolume: (next: number) => void;
   children?: React.ReactNode;
 }
 
@@ -72,12 +80,53 @@ export const VoltMobileCockpit: React.FC<VoltMobileCockpitProps> = ({
   assistantOpen,
   onToggleAssistant,
   onToggleTheme,
+  layoutMode,
+  volume,
+  onChangeVolume,
   children,
 }) => {
   const [screen, setScreen] = useState<VoltScreen>('splash');
+  const [exitingScreen, setExitingScreen] = useState<VoltScreen | null>(null);
+  const [isClosingOverlay, setIsClosingOverlay] = useState(false);
   const [category, setCategory] = useState<VoltCategory>('all');
+  const transitionTimerRef = useRef<number | null>(null);
 
   const isOverlayOpen = !menuCollapsed;
+  const isTabletHorizontal = layoutMode !== 'vertical-mobile';
+
+  useEffect(() => {
+    return () => {
+      if (transitionTimerRef.current !== null) {
+        window.clearTimeout(transitionTimerRef.current);
+      }
+    };
+  }, []);
+
+  const transitionToScreen = (next: VoltScreen) => {
+    if (next === screen || exitingScreen) return;
+    if (transitionTimerRef.current !== null) {
+      window.clearTimeout(transitionTimerRef.current);
+    }
+    setExitingScreen(screen);
+    transitionTimerRef.current = window.setTimeout(() => {
+      setScreen(next);
+      setExitingScreen(null);
+      transitionTimerRef.current = null;
+    }, 240);
+  };
+
+  const handleCloseOverlay = () => {
+    if (isClosingOverlay) return;
+    setIsClosingOverlay(true);
+    if (transitionTimerRef.current !== null) {
+      window.clearTimeout(transitionTimerRef.current);
+    }
+    transitionTimerRef.current = window.setTimeout(() => {
+      onReturnToHome();
+      setIsClosingOverlay(false);
+      transitionTimerRef.current = null;
+    }, 230);
+  };
 
   const handleCategorySelect = (cat: VoltCategory) => {
     setCategory(cat);
@@ -88,59 +137,87 @@ export const VoltMobileCockpit: React.FC<VoltMobileCockpitProps> = ({
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex justify-center">
-      {/* Vertical Phone Container (full screen on portrait phones, centered phone frame on wider viewports) */}
+      {/* Responsive Container: centered phone frame on vertical mobile, wide floating launcher on horizontal tablet */}
       <div
-        className={`pointer-events-auto relative flex h-full w-full max-w-[440px] flex-col overflow-hidden text-white ${
-          screen === 'splash' && !isOverlayOpen
-            ? 'bg-[radial-gradient(ellipse_at_top_right,rgba(232,245,0,0.09)_0%,rgba(8,8,10,0.28)_52%,rgba(8,8,10,0.92)_100%)]'
-            : screen === 'detail' && !isOverlayOpen
-              ? 'bg-[radial-gradient(ellipse_at_top,rgba(232,245,0,0.08)_0%,rgba(8,8,10,0.25)_38%,rgba(8,8,10,0.96)_68%)]'
-              : 'bg-[#08080a] bg-[radial-gradient(ellipse_at_top_right,rgba(232,245,0,0.12)_0%,rgba(8,8,10,0)_52%)]'
+        className={`relative flex h-full w-full flex-col overflow-hidden text-white ${
+          isTabletHorizontal
+            ? isOverlayOpen
+              ? 'pointer-events-none max-w-none px-4 sm:px-6'
+              : 'pointer-events-none max-w-[1160px] px-5 sm:px-8'
+            : 'pointer-events-auto max-w-[440px]'
+        } ${
+          isTabletHorizontal
+            ? isOverlayOpen
+              ? 'bg-transparent'
+              : screen === 'splash'
+                ? 'bg-[radial-gradient(ellipse_at_top_right,rgba(232,245,0,0.09)_0%,rgba(8,8,10,0.12)_48%,rgba(8,8,10,0.78)_100%)]'
+                : 'bg-[radial-gradient(ellipse_at_top,rgba(232,245,0,0.07)_0%,rgba(8,8,10,0.05)_46%,rgba(8,8,10,0.72)_100%)]'
+            : screen === 'splash' && !isOverlayOpen
+              ? 'bg-[radial-gradient(ellipse_at_top_right,rgba(232,245,0,0.09)_0%,rgba(8,8,10,0.28)_52%,rgba(8,8,10,0.92)_100%)]'
+              : screen === 'detail' && !isOverlayOpen
+                ? 'bg-[radial-gradient(ellipse_at_top,rgba(232,245,0,0.08)_0%,rgba(8,8,10,0.25)_38%,rgba(8,8,10,0.96)_68%)]'
+                : 'bg-[#08080a] bg-[radial-gradient(ellipse_at_top_right,rgba(232,245,0,0.12)_0%,rgba(8,8,10,0)_52%)]'
         }`}
       >
-        {isOverlayOpen ? (
-          /* Sub-Panel Overlay (Media, Nav, Car Info, Interior, Engine, Cabin Cam) */
-          <div className="flex h-full flex-col gap-2.5 p-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={onReturnToHome}
-                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.06] px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/15 transition cursor-pointer"
-              >
-                <ChevronLeft className="h-4 w-4 text-[#e8f500]" />
-                <span>Volt Home</span>
-              </button>
-              <span className="text-xs font-bold uppercase tracking-wider text-[#e8f500]">
-                {activeTab === 'carInfo'
-                  ? 'Car Info'
-                  : activeTab === 'camera'
-                    ? '360° View'
-                    : activeTab}
-              </span>
-              <button
-                type="button"
-                onClick={onToggleTheme}
-                className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[10px] font-semibold text-zinc-200 hover:bg-white/15 transition cursor-pointer"
-                title="Switch UI Theme"
-              >
-                <Palette className="h-3 w-3 text-[#e8f500]" />
-                <span>Volt</span>
-              </button>
-            </div>
-            <div className="volt-card flex-1 min-h-0 overflow-y-auto rounded-3xl p-2.5">
-              {children}
-            </div>
+        {/* Sub-Panel Overlay — always mounted so radio/audio keeps playing when minimised */}
+        <div
+          aria-hidden={!isOverlayOpen}
+          className={`${
+            isOverlayOpen || isClosingOverlay ? 'pointer-events-auto flex' : 'hidden'
+          } flex-col gap-2.5 ${
+            isTabletHorizontal
+              ? `ml-auto my-auto h-[90%] w-[58%] max-w-[780px] ${
+                  isClosingOverlay ? 'ui-panel-exit-right' : 'ui-panel-enter-right'
+                }`
+              : `h-full p-3.5 ${isClosingOverlay ? 'ui-exit-down' : 'ui-enter-up'}`
+          }`}
+        >
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={handleCloseOverlay}
+              className="btn-shine inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-black/70 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-md hover:bg-white/15 transition cursor-pointer"
+            >
+              <ChevronLeft className="h-4 w-4 text-[#e8f500]" />
+              <span>Volt Home</span>
+            </button>
+            <span className="rounded-full border border-white/10 bg-black/60 px-3.5 py-1 text-xs font-bold uppercase tracking-wider text-[#e8f500] backdrop-blur-md">
+              {activeTab === 'carInfo'
+                ? 'Car Info'
+                : activeTab === 'camera'
+                  ? '360° View'
+                  : activeTab}
+            </span>
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="btn-shine inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/70 px-3 py-1.5 text-[10px] font-semibold text-zinc-200 backdrop-blur-md hover:bg-white/15 transition cursor-pointer"
+              title="Switch UI Theme"
+            >
+              <Palette className="h-3 w-3 text-[#e8f500]" />
+              <span>Volt</span>
+            </button>
           </div>
-        ) : screen === 'splash' ? (
-          /* SCREEN 1: Splash / Welcome Landing */
-          <div className="flex h-full flex-col justify-between px-6 pt-6 pb-8">
-            <div className="flex items-center justify-between">
+          <div className="volt-card flex-1 min-h-0 overflow-y-auto rounded-3xl p-3 backdrop-blur-xl">
+            {children}
+          </div>
+        </div>
+
+        {!isOverlayOpen && (
+          screen === 'splash' ? (
+          /* SCREEN 1: Splash / Welcome Landing (adapts cleanly for wide tablet & portrait phone) */
+          <div
+            className={`pointer-events-none flex h-full flex-col justify-between ${
+              isTabletHorizontal ? 'py-6 sm:py-8' : 'px-6 pt-6 pb-8'
+            } ${exitingScreen === 'splash' ? 'ui-splash-exit' : 'ui-enter-up'}`}
+          >
+            <div className="pointer-events-auto flex items-center justify-between">
               <span className="w-16" aria-hidden="true" />
-              <NissanMark className="h-8 w-10" />
+              <NissanMark className={isTabletHorizontal ? 'h-9 w-11' : 'h-8 w-10'} />
               <button
                 type="button"
                 onClick={onToggleTheme}
-                className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[10px] font-semibold text-zinc-200 hover:bg-white/15 transition cursor-pointer"
+                className="btn-shine inline-flex items-center gap-1 rounded-full border border-white/15 bg-black/60 px-3 py-1.5 text-[10px] font-semibold text-zinc-200 backdrop-blur-md hover:bg-white/15 transition cursor-pointer"
                 title="Switch UI Theme (Volt → Obsidian Luxe)"
               >
                 <Palette className="h-3 w-3 text-[#e8f500]" />
@@ -148,32 +225,297 @@ export const VoltMobileCockpit: React.FC<VoltMobileCockpitProps> = ({
               </button>
             </div>
 
-            <div className="flex items-end justify-between gap-4">
+            <div className="pointer-events-auto flex items-end justify-between gap-6">
               <div className="min-w-0">
-                <h1 className="text-4xl font-bold leading-[1.05] tracking-tight text-white">
+                <h1
+                  className={`font-bold leading-[1.05] tracking-tight text-white ${
+                    isTabletHorizontal ? 'text-4xl sm:text-5xl' : 'text-4xl'
+                  }`}
+                >
                   Drive <span className="text-[#e8f500]">Qashqai</span>
                   <br />
                   Smart Cockpit
                 </h1>
-                <p className="mt-2.5 text-xs leading-relaxed text-zinc-400">
+                <p className="mt-2.5 text-xs sm:text-sm leading-relaxed text-zinc-300">
                   Nissan Qashqai J10 • WG62 HJC • 1.5 dCi
                   <br />
-                  Tap to enter Ivan&apos;s vertical launcher.
+                  {isTabletHorizontal
+                    ? "Tap to enter Ivan's horizontal tablet launcher."
+                    : "Tap to enter Ivan's vertical launcher."}
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setScreen('home')}
-                className="flex h-13 w-13 shrink-0 items-center justify-center rounded-full bg-[#e8f500] text-black shadow-[0_0_24px_rgba(232,245,0,0.4)] hover:scale-105 active:scale-95 transition cursor-pointer"
+                onClick={() => transitionToScreen('home')}
+                className={`btn-shine btn-shine-cta flex shrink-0 items-center justify-center rounded-full bg-[#e8f500] text-black shadow-[0_0_28px_rgba(232,245,0,0.45)] hover:scale-105 transition cursor-pointer ${
+                  isTabletHorizontal ? 'h-16 w-16' : 'h-13 w-13'
+                }`}
                 aria-label="Enter Volt Cockpit"
               >
-                <ChevronRight className="h-6 w-6 stroke-[2.5]" />
+                <ChevronRight className="h-7 w-7 stroke-[2.5]" />
               </button>
             </div>
           </div>
         ) : screen === 'home' ? (
-          /* SCREEN 2: Vertical Cockpit Home */
-          <div className="flex h-full flex-col gap-3.5 overflow-y-auto px-4 pt-4 pb-5">
+          isTabletHorizontal ? (
+            /* SCREEN 2A: Horizontal Tablet Launcher — floating horizontal cards over full-screen 3D Qashqai */
+            <div
+              className={`pointer-events-none flex h-full flex-col justify-between py-4 sm:py-5 ${
+                exitingScreen === 'home' ? 'ui-exit-down' : ''
+              }`}
+            >
+              {/* Top Header + Greeting */}
+              <div className="pointer-events-auto flex flex-col gap-3 ui-enter-up stagger-1">
+                <header className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e8f500] text-xs font-black text-black shadow-[0_0_16px_rgba(232,245,0,0.3)]">
+                      I
+                    </div>
+                    <div>
+                      <h2 className="text-lg sm:text-xl font-bold leading-tight tracking-tight text-white">
+                        Hello, Ivan
+                      </h2>
+                      <p className="text-[11px] text-zinc-400">
+                        Nissan Qashqai J10 • System Ready
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <div className="hidden sm:flex items-center gap-1.5 rounded-full border border-white/10 bg-black/45 px-3 py-1.5 text-[11px] font-medium text-zinc-300 backdrop-blur-md">
+                      <MapPin className="h-3.5 w-3.5 text-[#e8f500]" />
+                      <span>Westwood Cross, UK</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onToggleTheme}
+                      className="btn-shine inline-flex h-8 items-center gap-1.5 rounded-full border border-white/15 bg-black/50 px-3 text-[11px] font-semibold text-white backdrop-blur-md hover:bg-white/15 transition cursor-pointer"
+                      title="Switch UI Theme"
+                    >
+                      <Palette className="h-3.5 w-3.5 text-[#e8f500]" />
+                      <span>Volt</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => transitionToScreen('detail')}
+                      className="btn-shine flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-black/50 text-white backdrop-blur-md hover:bg-white/15 transition cursor-pointer"
+                      aria-label="Vehicle Details"
+                    >
+                      <Menu className="h-4 w-4" />
+                    </button>
+                  </div>
+                </header>
+              </div>
+
+              {/* Open Center Stage for Live 3D Nissan Qashqai */}
+              <div className="flex-1 min-h-[120px]" />
+
+              {/* Unified Translucent Bottom Menu: Category Pills + 3-Column Floating Cards */}
+              <div className="pointer-events-auto ui-enter-up stagger-2 flex flex-col gap-2.5 rounded-3xl border border-white/10 bg-[#0b0b0e]/45 p-3 backdrop-blur-md shadow-[0_14px_36px_rgba(0,0,0,0.45)]">
+                {/* Combined Category Pills Row */}
+                <div className="flex items-center gap-2 overflow-x-auto pb-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                  {(
+                    [
+                      { id: 'all', label: 'All' },
+                      { id: 'media', label: 'Media' },
+                      { id: 'navigation', label: 'Nav' },
+                      { id: 'carInfo', label: 'Car Info' },
+                      { id: 'interior', label: 'Interior' },
+                      { id: 'engine', label: 'Engine' },
+                    ] as const
+                  ).map(({ id, label }) => {
+                    const active = category === id;
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => handleCategorySelect(id)}
+                        className={`btn-shine shrink-0 rounded-full px-3.5 py-1 text-xs font-semibold transition cursor-pointer ${
+                          active
+                            ? 'bg-[#e8f500] text-black shadow-[0_0_14px_rgba(232,245,0,0.3)]'
+                            : 'border border-white/10 bg-black/35 text-zinc-300 hover:border-white/25 hover:text-white'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* 3-Column Translucent Floating Card Row */}
+                <div className="grid grid-cols-12 gap-2.5">
+                  {/* Col 1 (5/12): Vehicle & Telemetry Card */}
+                  <div className="ui-enter-up stagger-2 col-span-5 flex flex-col justify-between gap-2.5 rounded-2xl border border-white/10 bg-[#141418]/45 p-3.5 backdrop-blur-md">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="text-[10px] font-medium text-zinc-400">
+                          WG62 HJC • 1.5 dCi
+                        </span>
+                        <h3 className="truncate text-base sm:text-lg font-bold leading-tight text-white">
+                          Nissan Qashqai J10
+                        </h3>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => transitionToScreen('detail')}
+                        className="btn-shine flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e8f500] text-black hover:scale-105 transition cursor-pointer"
+                        aria-label="Open Vehicle Details"
+                      >
+                        <ArrowUpRight className="h-4.5 w-4.5 stroke-[2.2]" />
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="rounded-xl border border-white/10 bg-black/30 px-2.5 py-1.5">
+                        <div className="text-[10px] text-zinc-400">Speed</div>
+                        <div className="mt-0.5 text-xs font-bold text-white tabular-nums">
+                          {displayedSpeed} mph
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-white/10 bg-black/30 px-2.5 py-1.5">
+                        <div className="text-[10px] text-zinc-400">Fuel</div>
+                        <div className="mt-0.5 flex items-center gap-1 text-xs font-bold text-[#e8f500] tabular-nums">
+                          <Star className="h-3 w-3 fill-[#e8f500]" />
+                          76%
+                        </div>
+                      </div>
+                      <div className="rounded-xl border border-white/10 bg-black/30 px-2.5 py-1.5">
+                        <div className="text-[10px] text-zinc-400">Climate</div>
+                        <div className="mt-0.5 text-xs font-bold text-white tabular-nums">
+                          {driverTemp.toFixed(1)}°C
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Col 2 (4/12): Now Playing Card */}
+                  <div className="ui-enter-up stagger-3 col-span-4 min-w-0 flex flex-col justify-between gap-2.5 overflow-hidden rounded-2xl border border-white/10 bg-[#141418]/45 p-3.5 backdrop-blur-md">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#e8f500]/15 text-[#e8f500]">
+                        <Disc3 className={`h-5 w-5 ${isAudioPlaying ? 'animate-spin' : ''}`} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="text-[10px] font-medium uppercase tracking-wider text-zinc-400">
+                          Now Playing
+                        </div>
+                        <div className="truncate text-xs sm:text-sm font-semibold text-white">
+                          {nowPlayingLabel}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-1.5 min-w-0">
+                      <div className="flex items-center gap-1 min-w-0">
+                        <button
+                          type="button"
+                          onClick={onTogglePlay}
+                          className="btn-shine flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition cursor-pointer"
+                          aria-label={isAudioPlaying ? 'Pause' : 'Play'}
+                        >
+                          {isAudioPlaying ? (
+                            <Pause className="h-3.5 w-3.5 fill-current" />
+                          ) : (
+                            <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => onSkipMedia(1)}
+                          className="btn-shine flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition cursor-pointer"
+                          aria-label="Next track"
+                        >
+                          <SkipForward className="h-3.5 w-3.5" />
+                        </button>
+                        <div className="ml-0.5 flex items-center gap-0.5 rounded-full border border-white/10 bg-black/35 px-1 py-0.5">
+                          <button
+                            type="button"
+                            onClick={() => onChangeVolume(volume > 0 ? 0 : 75)}
+                            className="btn-shine flex h-6 w-6 items-center justify-center rounded-full text-zinc-200 hover:bg-white/10 transition cursor-pointer"
+                            aria-label="Mute or unmute audio"
+                            title={volume === 0 ? 'Unmute' : 'Mute'}
+                          >
+                            {volume === 0 ? (
+                              <VolumeX className="h-3 w-3 text-red-400" />
+                            ) : (
+                              <Volume2 className="h-3 w-3 text-[#e8f500]" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => onChangeVolume(Math.max(0, volume - 10))}
+                            className="btn-shine flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition cursor-pointer"
+                            aria-label="Volume down"
+                            title="Volume down"
+                          >
+                            <Minus className="h-2.5 w-2.5" />
+                          </button>
+                          <span className="min-w-[26px] text-center text-[10px] font-bold text-white tabular-nums">
+                            {volume}%
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => onChangeVolume(Math.min(100, volume + 10))}
+                            className="btn-shine flex h-5 w-5 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition cursor-pointer"
+                            aria-label="Volume up"
+                            title="Volume up"
+                          >
+                            <Plus className="h-2.5 w-2.5" />
+                          </button>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onSelectTab('media')}
+                        className="btn-shine btn-shine-cta inline-flex h-8 shrink-0 items-center gap-1 rounded-full bg-[#e8f500] px-2.5 text-[11px] font-bold text-black hover:brightness-105 transition cursor-pointer"
+                        aria-label="Open Media"
+                      >
+                        <span>Media</span>
+                        <ArrowUpRight className="h-3 w-3 stroke-[2.2]" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Col 3 (3/12): Navigation & Voice AI Quick Stack */}
+                  <div className="ui-enter-up stagger-4 col-span-3 flex flex-col gap-2">
+                    <button
+                      type="button"
+                      onClick={() => onSelectTab('navigation')}
+                      className="btn-shine flex flex-1 items-center justify-between rounded-2xl border border-white/10 bg-[#141418]/45 px-3.5 py-2 text-left backdrop-blur-md hover:border-[#e8f500]/45 transition cursor-pointer"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-white">Navigation</div>
+                        <div className="truncate text-[10px] text-zinc-400">Westwood Cross</div>
+                      </div>
+                      <Navigation className="h-4 w-4 shrink-0 text-[#e8f500]" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onToggleAssistant}
+                      className={`btn-shine flex flex-1 items-center justify-between rounded-2xl border bg-[#141418]/45 px-3.5 py-2 text-left backdrop-blur-md transition cursor-pointer ${
+                        assistantOpen
+                          ? 'border-[#e8f500]/60'
+                          : 'border-white/10 hover:border-[#e8f500]/45'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-white">Voice AI</div>
+                        <div className="truncate text-[10px] text-zinc-400">
+                          {assistantOpen ? 'Listening...' : 'Tap to speak'}
+                        </div>
+                      </div>
+                      <Mic className="h-4 w-4 shrink-0 text-[#e8f500]" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* SCREEN 2B: Vertical Mobile Cockpit Home */
+          <div
+            className={`flex h-full flex-col gap-3.5 overflow-y-auto px-4 pt-4 pb-5 ${
+              exitingScreen === 'home' ? 'ui-exit-down' : 'ui-enter-up'
+            }`}
+          >
             {/* Top Bar */}
             <header className="flex items-center justify-between gap-2">
               <div className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e8f500] text-xs font-black text-black">
@@ -195,8 +537,8 @@ export const VoltMobileCockpit: React.FC<VoltMobileCockpitProps> = ({
                 </button>
                 <button
                   type="button"
-                  onClick={() => setScreen('detail')}
-                  className="flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white hover:bg-white/15 transition cursor-pointer"
+                  onClick={() => transitionToScreen('detail')}
+                  className="btn-shine flex h-8 w-8 items-center justify-center rounded-full border border-white/10 bg-white/[0.06] text-white hover:bg-white/15 transition cursor-pointer"
                   aria-label="Vehicle Details"
                 >
                   <Menu className="h-4 w-4" />
@@ -279,49 +621,90 @@ export const VoltMobileCockpit: React.FC<VoltMobileCockpitProps> = ({
             </div>
 
             {/* Now Playing Card */}
-            <div className="volt-card flex items-center justify-between gap-3 rounded-3xl p-3.5">
-              <div className="flex min-w-0 items-center gap-2.5">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#e8f500]/15 text-[#e8f500]">
-                  <Disc3 className={`h-5 w-5 ${isAudioPlaying ? 'animate-spin' : ''}`} />
+            <div className="volt-card flex flex-col gap-2.5 rounded-3xl p-3.5">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[#e8f500]/15 text-[#e8f500]">
+                    <Disc3 className={`h-5 w-5 ${isAudioPlaying ? 'animate-spin' : ''}`} />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-medium uppercase tracking-wider text-zinc-400">
+                      Now Playing
+                    </div>
+                    <div className="truncate text-xs font-semibold text-white">
+                      {nowPlayingLabel}
+                    </div>
+                  </div>
                 </div>
-                <div className="min-w-0">
-                  <div className="text-[10px] font-medium uppercase tracking-wider text-zinc-400">
-                    Now Playing
-                  </div>
-                  <div className="truncate text-xs font-semibold text-white">
-                    {nowPlayingLabel}
-                  </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={onTogglePlay}
+                    className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition cursor-pointer"
+                    aria-label={isAudioPlaying ? 'Pause' : 'Play'}
+                  >
+                    {isAudioPlaying ? (
+                      <Pause className="h-4 w-4 fill-current" />
+                    ) : (
+                      <Play className="h-4 w-4 fill-current ml-0.5" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSkipMedia(1)}
+                    className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition cursor-pointer"
+                    aria-label="Next track"
+                  >
+                    <SkipForward className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab('media')}
+                    className="btn-shine btn-shine-cta flex h-9 w-9 items-center justify-center rounded-full bg-[#e8f500] text-black hover:scale-105 transition cursor-pointer"
+                    aria-label="Open Media"
+                  >
+                    <ArrowUpRight className="h-4 w-4 stroke-[2.2]" />
+                  </button>
                 </div>
               </div>
-              <div className="flex shrink-0 items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={onTogglePlay}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition cursor-pointer"
-                  aria-label={isAudioPlaying ? 'Pause' : 'Play'}
-                >
-                  {isAudioPlaying ? (
-                    <Pause className="h-4 w-4 fill-current" />
+              <div className="flex items-center justify-between border-t border-white/10 pt-2">
+                <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-zinc-400">
+                  {volume === 0 ? (
+                    <VolumeX className="h-3.5 w-3.5 text-red-400" />
                   ) : (
-                    <Play className="h-4 w-4 fill-current ml-0.5" />
+                    <Volume2 className="h-3.5 w-3.5 text-[#e8f500]" />
                   )}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onSkipMedia(1)}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition cursor-pointer"
-                  aria-label="Next track"
-                >
-                  <SkipForward className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('media')}
-                  className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e8f500] text-black hover:scale-105 transition cursor-pointer"
-                  aria-label="Open Media"
-                >
-                  <ArrowUpRight className="h-4 w-4 stroke-[2.2]" />
-                </button>
+                  <span>Volume</span>
+                </span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => onChangeVolume(volume > 0 ? 0 : 75)}
+                    className="btn-shine rounded-full border border-white/10 bg-white/[0.06] px-2.5 py-1 text-[10px] font-semibold text-zinc-200 hover:bg-white/15 transition cursor-pointer"
+                    aria-label="Mute or unmute audio"
+                  >
+                    {volume === 0 ? 'Unmute' : 'Mute'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onChangeVolume(Math.max(0, volume - 10))}
+                    className="btn-shine flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition cursor-pointer"
+                    aria-label="Volume down"
+                  >
+                    <Minus className="h-3.5 w-3.5" />
+                  </button>
+                  <span className="w-8 text-center text-[11px] font-bold text-white tabular-nums">
+                    {volume}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onChangeVolume(Math.min(100, volume + 10))}
+                    className="btn-shine flex h-7 w-7 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 transition cursor-pointer"
+                    aria-label="Volume up"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -355,15 +738,20 @@ export const VoltMobileCockpit: React.FC<VoltMobileCockpitProps> = ({
               </button>
             </div>
           </div>
+          )
         ) : (
           /* SCREEN 3: Vehicle Detail & Route View */
-          <div className="flex h-full flex-col justify-between px-4 pt-4 pb-5">
+          <div
+            className={`pointer-events-none flex h-full flex-col justify-between ${
+              isTabletHorizontal ? 'py-5' : 'px-4 pt-4 pb-5'
+            } ${exitingScreen === 'detail' ? 'ui-exit-down' : 'ui-enter-up'}`}
+          >
             {/* Top Bar */}
-            <header className="flex items-center justify-between">
+            <header className="pointer-events-auto flex items-center justify-between">
               <button
                 type="button"
-                onClick={() => setScreen('home')}
-                className="flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-black/60 text-white backdrop-blur hover:bg-white/15 transition cursor-pointer"
+                onClick={() => transitionToScreen('home')}
+                className="btn-shine flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-black/60 text-white backdrop-blur hover:bg-white/15 transition cursor-pointer"
                 aria-label="Back to Volt Home"
               >
                 <ChevronLeft className="h-5 w-5" />
@@ -384,7 +772,7 @@ export const VoltMobileCockpit: React.FC<VoltMobileCockpitProps> = ({
             <div className="flex-1 min-h-[120px]" />
 
             {/* Bottom Details Card Stack */}
-            <div className="flex flex-col gap-3">
+            <div className="pointer-events-auto flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <h2 className="text-xl font-bold text-white">Nissan Qashqai</h2>
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-zinc-300">
@@ -393,61 +781,72 @@ export const VoltMobileCockpit: React.FC<VoltMobileCockpitProps> = ({
                 </span>
               </div>
 
-              {/* 3-Column Spec Cards */}
-              <div className="grid grid-cols-3 gap-2">
-                <div className="volt-card flex flex-col items-center rounded-2xl p-2.5 text-center">
-                  <Gauge className="h-4 w-4 text-[#e8f500]" />
-                  <span className="mt-1.5 text-[10px] text-zinc-400">Speed</span>
-                  <span className="text-xs font-bold text-white">{displayedSpeed} mph</span>
-                </div>
-                <div className="volt-card flex flex-col items-center rounded-2xl p-2.5 text-center">
-                  <Fuel className="h-4 w-4 text-[#e8f500]" />
-                  <span className="mt-1.5 text-[10px] text-zinc-400">Fuel</span>
-                  <span className="text-xs font-bold text-white">76%</span>
-                </div>
-                <div className="volt-card flex flex-col items-center rounded-2xl p-2.5 text-center">
-                  <Armchair className="h-4 w-4 text-[#e8f500]" />
-                  <span className="mt-1.5 text-[10px] text-zinc-400">Cabin</span>
-                  <span className="text-xs font-bold text-white">5 Seats</span>
-                </div>
-              </div>
-
-              {/* Location & Mini Volt Route Card */}
-              <div className="volt-card flex items-center justify-between gap-3 rounded-2xl p-3">
-                <div className="min-w-0">
-                  <div className="text-[10px] text-zinc-400">Navigation</div>
-                  <div className="mt-0.5 truncate text-xs font-semibold text-white">
-                    Thanet Way · Westwood Cross
+              <div className={isTabletHorizontal ? 'grid grid-cols-12 gap-3 items-stretch' : 'flex flex-col gap-3'}>
+                {/* 3-Column Spec Cards */}
+                <div className={`grid grid-cols-3 gap-2 ${isTabletHorizontal ? 'col-span-5' : ''}`}>
+                  <div className="volt-card flex flex-col items-center justify-center rounded-2xl p-2.5 text-center backdrop-blur-xl">
+                    <Gauge className="h-4 w-4 text-[#e8f500]" />
+                    <span className="mt-1.5 text-[10px] text-zinc-400">Speed</span>
+                    <span className="text-xs font-bold text-white">{displayedSpeed} mph</span>
                   </div>
-                  <div className="text-[10px] text-zinc-400">Kent, United Kingdom</div>
+                  <div className="volt-card flex flex-col items-center justify-center rounded-2xl p-2.5 text-center backdrop-blur-xl">
+                    <Fuel className="h-4 w-4 text-[#e8f500]" />
+                    <span className="mt-1.5 text-[10px] text-zinc-400">Fuel</span>
+                    <span className="text-xs font-bold text-white">76%</span>
+                  </div>
+                  <div className="volt-card flex flex-col items-center justify-center rounded-2xl p-2.5 text-center backdrop-blur-xl">
+                    <Armchair className="h-4 w-4 text-[#e8f500]" />
+                    <span className="mt-1.5 text-[10px] text-zinc-400">Cabin</span>
+                    <span className="text-xs font-bold text-white">5 Seats</span>
+                  </div>
                 </div>
-                <svg
-                  viewBox="0 0 110 64"
-                  className="h-14 w-24 shrink-0 rounded-xl bg-[#0c0c0e] border border-white/10"
-                  aria-hidden="true"
-                >
-                  <path d="M 10 18 L 100 18 M 10 44 L 100 44 M 38 6 L 38 58 M 74 6 L 74 58" stroke="rgba(255,255,255,0.08)" strokeWidth="1.5" />
-                  <path d="M 38 14 L 38 44 L 74 44 L 88 52" fill="none" stroke="#e8f500" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
-                  <circle cx="38" cy="14" r="4" fill="#22c55e" />
-                </svg>
-              </div>
 
-              {/* Bottom Sticky CTA */}
-              <div className="volt-card flex items-center justify-between gap-3 rounded-2xl p-3">
-                <div>
-                  <div className="text-[10px] text-zinc-400">Climate</div>
-                  <div className="text-sm font-bold text-white">{driverTemp.toFixed(1)}°C</div>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('navigation')}
-                  className="flex-1 rounded-full bg-[#e8f500] py-2.5 text-center text-xs font-bold text-black hover:brightness-105 active:scale-[0.98] transition cursor-pointer"
+                {/* Location & Mini Volt Route Card */}
+                <div
+                  className={`volt-card flex items-center justify-between gap-3 rounded-2xl p-3 backdrop-blur-xl ${
+                    isTabletHorizontal ? 'col-span-4' : ''
+                  }`}
                 >
-                  Start Navigation
-                </button>
+                  <div className="min-w-0">
+                    <div className="text-[10px] text-zinc-400">Navigation</div>
+                    <div className="mt-0.5 truncate text-xs font-semibold text-white">
+                      Thanet Way · Westwood Cross
+                    </div>
+                    <div className="text-[10px] text-zinc-400">Kent, United Kingdom</div>
+                  </div>
+                  <svg
+                    viewBox="0 0 110 64"
+                    className="h-14 w-24 shrink-0 rounded-xl bg-[#0c0c0e] border border-white/10"
+                    aria-hidden="true"
+                  >
+                    <path d="M 10 18 L 100 18 M 10 44 L 100 44 M 38 6 L 38 58 M 74 6 L 74 58" stroke="rgba(255,255,255,0.08)" strokeWidth="1.5" />
+                    <path d="M 38 14 L 38 44 L 74 44 L 88 52" fill="none" stroke="#e8f500" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+                    <circle cx="38" cy="14" r="4" fill="#22c55e" />
+                  </svg>
+                </div>
+
+                {/* Bottom Sticky CTA */}
+                <div
+                  className={`volt-card flex items-center justify-between gap-3 rounded-2xl p-3 backdrop-blur-xl ${
+                    isTabletHorizontal ? 'col-span-3' : ''
+                  }`}
+                >
+                  <div>
+                    <div className="text-[10px] text-zinc-400">Climate</div>
+                    <div className="text-sm font-bold text-white">{driverTemp.toFixed(1)}°C</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab('navigation')}
+                    className="btn-shine btn-shine-cta flex-1 rounded-full bg-[#e8f500] py-2.5 text-center text-xs font-bold text-black hover:brightness-105 transition cursor-pointer"
+                  >
+                    Start Navigation
+                  </button>
+                </div>
               </div>
             </div>
           </div>
+        )
         )}
       </div>
     </div>
