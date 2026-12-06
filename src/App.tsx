@@ -587,7 +587,7 @@ export function App() {
       >
         <section
           className={`absolute z-10 transition-all duration-300 ${
-            isLuxe && !showMobileLanding && menuCollapsed
+            isLuxe && !showMobileLanding && menuCollapsed && layoutMode !== 'vertical-mobile'
               ? 'top-9 bottom-4 left-[34%] right-3 sm:left-[58%] sm:right-5'
               : 'inset-0'
           }`}

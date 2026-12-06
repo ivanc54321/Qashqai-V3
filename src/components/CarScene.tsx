@@ -539,6 +539,20 @@ export const CarScene: React.FC<CarSceneProps> = ({
   };
 
   const getPresetConfig = (presetKey: CameraPreset): CameraPresetConfig => {
+    if (layoutModeRef.current === 'vertical-mobile' && presetKey !== 'landing' && presetKey !== 'interior') {
+      const base = CAMERA_PRESETS[presetKey];
+      // Narrow portrait viewports (~0.46 aspect) have a tight horizontal FOV; pull camera back so full car fits cleanly in top 38% stage
+      const scale = presetKey === 'media' ? 2.95 : presetKey === 'overview' ? 2.3 : 2.15;
+      return {
+        ...base,
+        position: [
+          base.position[0] * scale,
+          base.position[1] * Math.min(scale, 1.85),
+          base.position[2] * scale,
+        ],
+        autoRotate: presetKey === 'overview' || presetKey === 'media',
+      };
+    }
     if (
       themeRef.current === 'obsidian-luxe' &&
       presetKey === 'overview' &&
@@ -677,13 +691,13 @@ export const CarScene: React.FC<CarSceneProps> = ({
         } else {
           camera.clearViewOffset();
         }
+      } else if (mode === 'vertical-mobile') {
+        // Shift 3D car into the top 38% stage above the bottom 62% panel across home & all sub-pages
+        camera.setViewOffset(w, h, 0, h * 0.285, w, h);
       } else if (presetRef.current === 'carInfo') {
         camera.setViewOffset(w, h, 0, h * 0.17, w, h);
       } else if (menuCollapsedRef.current) {
         camera.clearViewOffset();
-      } else if (mode === 'vertical-mobile') {
-        // Shift 3D car into the top 38% stage above the bottom 62% panel
-        camera.setViewOffset(w, h, 0, h * 0.27, w, h);
       } else if (mode === 'horizontal-mobile') {
         camera.setViewOffset(w, h, w * 0.31, -h * 0.02, w, h);
       } else {

@@ -246,6 +246,7 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
 
   const greeting = useMemo(() => getGreeting(), []);
   const isBentoHome = menuCollapsed;
+  const isVerticalMobile = layoutMode === 'vertical-mobile';
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between">
@@ -269,180 +270,257 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
       {/* Main Middle Area: 3-Column Bento Grid OR Sub-Panel Overlay */}
       <div className="relative flex flex-1 min-h-0 flex-col justify-between px-3 sm:px-5 pt-1 pb-1.5">
         {isBentoHome ? (
-          <>
-            <div className="grid flex-1 min-h-0 grid-cols-12 gap-2.5 sm:gap-3">
-              {/* Left Column (~42%): Dark Vector Navigation Map */}
-              <div className="pointer-events-auto col-span-5 hidden sm:block min-h-0">
-                <ObsidianNavMap
-                  onOpenMap={() => onSelectTab('navigation')}
-                  onOpenAiChat={onToggleAssistant}
-                  assistantOpen={assistantOpen}
-                />
-              </div>
-
-              {/* Center Column (~16%): Two Stacked Service Tiles */}
-              <div className="pointer-events-auto col-span-4 sm:col-span-2 flex flex-col gap-2.5 sm:gap-3 min-h-0">
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('carInfo')}
-                  className="relative flex flex-1 flex-col items-start justify-between overflow-hidden rounded-2xl obsidian-card p-3 text-left transition hover:brightness-110 cursor-pointer"
-                >
-                  <div className="relative z-10 w-full">
-                    <div className="text-xs sm:text-[13px] font-medium text-[#f1ede6]">
-                      More Services ›
+          isVerticalMobile ? (
+            /* Vertical Mobile Home: 3D Car Stage at Top (~38%) + Telemetry Strip & Nav/AI Card at Bottom (~62%) */
+            <div className="flex flex-1 min-h-0 flex-col gap-2">
+              {/* Top ~38% Unobstructed 3D Qashqai Stage */}
+              <div className="pointer-events-none relative flex h-[38%] shrink-0 flex-col justify-between p-1.5">
+                <div className="relative z-10 flex items-start justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-medium tracking-tight text-[#f5f2ec]">
+                      {greeting}
                     </div>
-                    <div className="mt-0.5 text-[10px] text-[#7c7770]">
-                      Diagnostics &amp; MOT
-                    </div>
-                  </div>
-
-                  {/* Petrol Level & Distance Traveled */}
-                  <div className="relative z-10 my-2 flex w-full flex-col gap-2">
-                    <div className="flex flex-col gap-1">
-                      <div className="flex items-center justify-between text-[10px]">
-                        <span className="inline-flex items-center gap-1 text-[#b5afa5]">
-                          <Fuel className="h-3 w-3 shrink-0 text-[#d4b483]" />
-                          <span>Petrol</span>
-                        </span>
-                        <span className="font-semibold text-[#f1ede6] tabular-nums">
-                          {petrolLevelPct}%
-                        </span>
-                      </div>
-                      <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-                        <div
-                          className="h-full rounded-full transition-all duration-500"
-                          style={{
-                            width: `${petrolLevelPct}%`,
-                            background: 'linear-gradient(90deg, #8d6d42 0%, #d4b483 70%, #f1dec0 100%)',
-                          }}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="flex items-center justify-between text-[10px]">
-                      <span className="inline-flex items-center gap-1 text-[#b5afa5]">
-                        <Route className="h-3 w-3 shrink-0 text-[#d4b483]" />
-                        <span>Distance</span>
+                    <div className="mt-0.5 flex items-center gap-1.5">
+                      <CloudSun className="h-3.5 w-3.5 text-[#d4b483] shrink-0" />
+                      <span className="text-[11px] font-medium tracking-wide text-[#e5e2dc] tabular-nums">
+                        {weather.tempC}°C
                       </span>
-                      <span className="font-semibold text-[#f1ede6] tabular-nums">
-                        {distanceTraveledMi.toFixed(1)} mi
+                      <span className="text-[11px] font-medium text-[#c9b086]">
+                        {weather.label}
                       </span>
                     </div>
-                  </div>
-
-                  <div className="relative z-10 flex flex-col gap-0.5 text-[10px] text-[#b5afa5]">
-                    <span className="truncate">MOT • Oct 2026</span>
-                    <span className="truncate text-[#8d887f]">DPF &amp; Oil OK</span>
-                  </div>
-                  <ServicesGridMotif className="pointer-events-none absolute right-0 bottom-0 h-20 w-24 opacity-90" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => onSelectTab('camera')}
-                  className="relative flex flex-1 flex-col items-start justify-between overflow-hidden rounded-2xl obsidian-card p-3 text-left transition hover:brightness-110 cursor-pointer"
-                >
-                  <div className="relative z-10">
-                    <div className="flex items-center gap-1.5 text-xs sm:text-[13px] font-medium text-[#f1ede6]">
-                      <span>360° View ›</span>
-                      {cabinCamActive && (
-                        <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
-                      )}
-                    </div>
-                    <div className="mt-0.5 text-[10px] text-[#7c7770]">
-                      Cabin &amp; Surround
-                    </div>
-                  </div>
-                  <div className="relative z-10 flex flex-col gap-0.5 text-[10px] text-[#b5afa5]">
-                    <span className="truncate">
-                      {cabinCamActive ? 'Dashcam REC' : 'Cam Standby'}
-                    </span>
-                    <span className="truncate text-[#8d887f]">Sentry Ready</span>
-                  </div>
-                  <SurroundLensMotif className="pointer-events-none absolute right-0 bottom-0 h-20 w-28 opacity-95" />
-                </button>
-              </div>
-
-              {/* Right Column (~42%): Pure Unobstructed 3D Qashqai Showcase (seamless, borderless) */}
-              <div className="pointer-events-none col-span-8 sm:col-span-5 relative flex flex-col justify-between rounded-2xl bg-gradient-to-br from-transparent via-transparent to-black/45 p-3.5 sm:p-4">
-                {/* Top-Left Greeting & Live Weather */}
-                <div className="relative z-10">
-                  <div className="text-sm sm:text-base font-medium tracking-tight text-[#f5f2ec]">
-                    {greeting}
-                  </div>
-                  <div className="mt-1.5 flex items-center gap-2">
-                    <CloudSun className="h-3.5 w-3.5 text-[#d4b483] shrink-0" />
-                    <span className="text-[11px] font-medium tracking-wide text-[#e5e2dc] tabular-nums">
-                      {weather.tempC}°C
-                    </span>
-                    <span className="text-[11px] font-medium text-[#c9b086]">
-                      {weather.label}
-                    </span>
                   </div>
                 </div>
 
-                {/* Bottom-Left Single Subtle Status Line */}
                 <div className="relative z-10 flex items-center gap-1.5 text-[10px] text-[#9a958d]">
                   <Info className="h-3 w-3 shrink-0 text-[#8d887f]" />
                   <span className="truncate">Nissan Qashqai J10 • 1.5 dCi • System Ready</span>
                 </div>
               </div>
-            </div>
 
-            {/* Subtle 3-Dot Page Indicator */}
-            <div className="flex items-center justify-center gap-1.5 pt-1.5" aria-hidden="true">
-              <span className="h-0.5 w-3 rounded-full bg-[#e5e2dc]" />
-              <span className="h-0.5 w-1.5 rounded-full bg-white/25" />
-              <span className="h-0.5 w-1.5 rounded-full bg-white/25" />
+              {/* Bottom ~62%: Compact Petrol/Distance Strip + Full-Width Nav/AI Card */}
+              <div className="pointer-events-auto flex flex-1 min-h-0 flex-col gap-2">
+                <div className="flex shrink-0 items-center justify-between gap-3 rounded-xl obsidian-card px-3 py-2">
+                  <div className="flex flex-1 items-center gap-2 min-w-0">
+                    <Fuel className="h-3.5 w-3.5 shrink-0 text-[#d4b483]" />
+                    <span className="text-[11px] text-[#b5afa5]">Petrol</span>
+                    <div className="h-1.5 flex-1 max-w-[96px] overflow-hidden rounded-full bg-white/10">
+                      <div
+                        className="h-full rounded-full"
+                        style={{
+                          width: `${petrolLevelPct}%`,
+                          background: 'linear-gradient(90deg, #8d6d42 0%, #d4b483 70%, #f1dec0 100%)',
+                        }}
+                      />
+                    </div>
+                    <span className="text-[11px] font-semibold text-[#f1ede6] tabular-nums">
+                      {petrolLevelPct}%
+                    </span>
+                  </div>
+
+                  <div className="h-3.5 w-px bg-white/10 shrink-0" />
+
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Route className="h-3.5 w-3.5 text-[#d4b483]" />
+                    <span className="text-[11px] text-[#b5afa5]">Trip</span>
+                    <span className="text-[11px] font-semibold text-[#f1ede6] tabular-nums">
+                      {distanceTraveledMi.toFixed(1)} mi
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex-1 min-h-0">
+                  <ObsidianNavMap
+                    onOpenMap={() => onSelectTab('navigation')}
+                    onOpenAiChat={onToggleAssistant}
+                    assistantOpen={assistantOpen}
+                  />
+                </div>
+              </div>
             </div>
-          </>
+          ) : (
+            <>
+              <div className="grid flex-1 min-h-0 grid-cols-12 gap-2.5 sm:gap-3">
+                {/* Left Column (~42%): Dark Vector Navigation Map */}
+                <div className="pointer-events-auto col-span-5 hidden sm:block min-h-0">
+                  <ObsidianNavMap
+                    onOpenMap={() => onSelectTab('navigation')}
+                    onOpenAiChat={onToggleAssistant}
+                    assistantOpen={assistantOpen}
+                  />
+                </div>
+
+                {/* Center Column (~16%): Two Stacked Service Tiles */}
+                <div className="pointer-events-auto col-span-4 sm:col-span-2 flex flex-col gap-2.5 sm:gap-3 min-h-0">
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab('carInfo')}
+                    className="relative flex flex-1 flex-col items-start justify-between overflow-hidden rounded-2xl obsidian-card p-3 text-left transition hover:brightness-110 cursor-pointer"
+                  >
+                    <div className="relative z-10 w-full">
+                      <div className="text-xs sm:text-[13px] font-medium text-[#f1ede6]">
+                        More Services ›
+                      </div>
+                      <div className="mt-0.5 text-[10px] text-[#7c7770]">
+                        Diagnostics &amp; MOT
+                      </div>
+                    </div>
+
+                    {/* Petrol Level & Distance Traveled */}
+                    <div className="relative z-10 my-2 flex w-full flex-col gap-2">
+                      <div className="flex flex-col gap-1">
+                        <div className="flex items-center justify-between text-[10px]">
+                          <span className="inline-flex items-center gap-1 text-[#b5afa5]">
+                            <Fuel className="h-3 w-3 shrink-0 text-[#d4b483]" />
+                            <span>Petrol</span>
+                          </span>
+                          <span className="font-semibold text-[#f1ede6] tabular-nums">
+                            {petrolLevelPct}%
+                          </span>
+                        </div>
+                        <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                          <div
+                            className="h-full rounded-full transition-all duration-500"
+                            style={{
+                              width: `${petrolLevelPct}%`,
+                              background: 'linear-gradient(90deg, #8d6d42 0%, #d4b483 70%, #f1dec0 100%)',
+                            }}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="flex items-center justify-between text-[10px]">
+                        <span className="inline-flex items-center gap-1 text-[#b5afa5]">
+                          <Route className="h-3 w-3 shrink-0 text-[#d4b483]" />
+                          <span>Distance</span>
+                        </span>
+                        <span className="font-semibold text-[#f1ede6] tabular-nums">
+                          {distanceTraveledMi.toFixed(1)} mi
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="relative z-10 flex flex-col gap-0.5 text-[10px] text-[#b5afa5]">
+                      <span className="truncate">MOT • Oct 2026</span>
+                      <span className="truncate text-[#8d887f]">DPF &amp; Oil OK</span>
+                    </div>
+                    <ServicesGridMotif className="pointer-events-none absolute right-0 bottom-0 h-20 w-24 opacity-90" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab('camera')}
+                    className="relative flex flex-1 flex-col items-start justify-between overflow-hidden rounded-2xl obsidian-card p-3 text-left transition hover:brightness-110 cursor-pointer"
+                  >
+                    <div className="relative z-10">
+                      <div className="flex items-center gap-1.5 text-xs sm:text-[13px] font-medium text-[#f1ede6]">
+                        <span>360° View ›</span>
+                        {cabinCamActive && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
+                        )}
+                      </div>
+                      <div className="mt-0.5 text-[10px] text-[#7c7770]">
+                        Cabin &amp; Surround
+                      </div>
+                    </div>
+                    <div className="relative z-10 flex flex-col gap-0.5 text-[10px] text-[#b5afa5]">
+                      <span className="truncate">
+                        {cabinCamActive ? 'Dashcam REC' : 'Cam Standby'}
+                      </span>
+                      <span className="truncate text-[#8d887f]">Sentry Ready</span>
+                    </div>
+                    <SurroundLensMotif className="pointer-events-none absolute right-0 bottom-0 h-20 w-28 opacity-95" />
+                  </button>
+                </div>
+
+                {/* Right Column (~42%): Pure Unobstructed 3D Qashqai Showcase (seamless, borderless) */}
+                <div className="pointer-events-none col-span-8 sm:col-span-5 relative flex flex-col justify-between rounded-2xl bg-gradient-to-br from-transparent via-transparent to-black/45 p-3.5 sm:p-4">
+                  {/* Top-Left Greeting & Live Weather */}
+                  <div className="relative z-10">
+                    <div className="text-sm sm:text-base font-medium tracking-tight text-[#f5f2ec]">
+                      {greeting}
+                    </div>
+                    <div className="mt-1.5 flex items-center gap-2">
+                      <CloudSun className="h-3.5 w-3.5 text-[#d4b483] shrink-0" />
+                      <span className="text-[11px] font-medium tracking-wide text-[#e5e2dc] tabular-nums">
+                        {weather.tempC}°C
+                      </span>
+                      <span className="text-[11px] font-medium text-[#c9b086]">
+                        {weather.label}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Bottom-Left Single Subtle Status Line */}
+                  <div className="relative z-10 flex items-center gap-1.5 text-[10px] text-[#9a958d]">
+                    <Info className="h-3 w-3 shrink-0 text-[#8d887f]" />
+                    <span className="truncate">Nissan Qashqai J10 • 1.5 dCi • System Ready</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Subtle 3-Dot Page Indicator */}
+              <div className="flex items-center justify-center gap-1.5 pt-1.5" aria-hidden="true">
+                <span className="h-0.5 w-3 rounded-full bg-[#e5e2dc]" />
+                <span className="h-0.5 w-1.5 rounded-full bg-white/25" />
+                <span className="h-0.5 w-1.5 rounded-full bg-white/25" />
+              </div>
+            </>
+          )
         ) : (
-          /* Slide-Out Sub-Panel (animates down into the bottom dock on minimize) */
-          <div
-            className={`pointer-events-auto relative flex-1 min-h-0 overflow-hidden rounded-2xl obsidian-card-gold p-2.5 flex flex-col gap-2 origin-bottom transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-              isMinimizing
-                ? 'translate-y-[85%] scale-75 opacity-0 pointer-events-none'
-                : 'panel-enter-from-dock translate-y-0 scale-100 opacity-100'
-            } ${
-              activeTab === 'carInfo' || activeTab === 'engine'
-                ? 'w-full'
-                : activeTab === 'interior'
-                  ? 'mr-auto w-full sm:w-[44%] max-w-[520px]'
-                  : 'ml-auto w-full sm:w-[60%] max-w-[820px]'
-            }`}
-          >
-            <div className="flex items-center justify-between border-b border-white/[0.06] pb-1.5">
-              <div className="flex items-center gap-2">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#d4b483]" />
-                <span className="text-xs font-medium tracking-wide text-[#f0d9b5] uppercase">
-                  {activeTab === 'carInfo'
-                    ? 'Car Information'
-                    : activeTab === 'camera'
-                      ? '360° Cabin View'
-                      : activeTab}
-                </span>
+          /* Slide-Out Sub-Panel (on vertical mobile, reserves top 38% for the 3D car) */
+          <div className="flex flex-1 min-h-0 flex-col">
+            {isVerticalMobile && (
+              <div className="pointer-events-none h-[38%] shrink-0" aria-hidden="true" />
+            )}
+            <div
+              className={`pointer-events-auto relative flex-1 min-h-0 overflow-hidden rounded-2xl obsidian-card-gold p-2.5 flex flex-col gap-2 origin-bottom transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                isMinimizing
+                  ? 'translate-y-[85%] scale-75 opacity-0 pointer-events-none'
+                  : 'panel-enter-from-dock translate-y-0 scale-100 opacity-100'
+              } ${
+                isVerticalMobile
+                  ? 'w-full'
+                  : activeTab === 'carInfo' || activeTab === 'engine'
+                    ? 'w-full'
+                    : activeTab === 'interior'
+                      ? 'mr-auto w-full sm:w-[44%] max-w-[520px]'
+                      : 'ml-auto w-full sm:w-[60%] max-w-[820px]'
+              }`}
+            >
+              <div className="flex items-center justify-between border-b border-white/[0.06] pb-1.5">
+                <div className="flex items-center gap-2">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#d4b483]" />
+                  <span className="text-xs font-medium tracking-wide text-[#f0d9b5] uppercase">
+                    {activeTab === 'carInfo'
+                      ? 'Car Information'
+                      : activeTab === 'camera'
+                        ? '360° Cabin View'
+                        : activeTab}
+                  </span>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={handleMinimizeToDock}
+                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/[0.05] text-[#b5afa5] hover:bg-white/10 hover:text-white transition cursor-pointer"
+                    title="Minimize to Bottom Dock"
+                    aria-label="Minimize panel to bottom dock"
+                  >
+                    <PanelBottomClose className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleMinimizeToDock}
+                    className="rounded-lg bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-[#e5dfd3] hover:bg-white/10 transition cursor-pointer"
+                  >
+                    ← Cockpit
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={handleMinimizeToDock}
-                  className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/[0.05] text-[#b5afa5] hover:bg-white/10 hover:text-white transition cursor-pointer"
-                  title="Minimize to Bottom Dock"
-                  aria-label="Minimize panel to bottom dock"
-                >
-                  <PanelBottomClose className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleMinimizeToDock}
-                  className="rounded-lg bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-[#e5dfd3] hover:bg-white/10 transition cursor-pointer"
-                >
-                  ← Cockpit
-                </button>
+              <div className="obsidian-menustrip-scope flex-1 min-h-0 overflow-y-auto">
+                {children}
               </div>
-            </div>
-            <div className="obsidian-menustrip-scope flex-1 min-h-0 overflow-y-auto">
-              {children}
             </div>
           </div>
         )}
@@ -450,10 +528,10 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
 
       {/* Bottom Stack: Toggleable Media Bar + Slide-Up Controls Drawer + Minimal Metallic Climate Dock */}
       <div className="pointer-events-auto shrink-0 flex flex-col bg-black/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-18px_44px_rgba(0,0,0,0.92)]">
-        {/* Music Player Bar — ONLY visible when Media button is pressed */}
+        {/* Music Player Bar — visible when Media button is pressed OR always on vertical mobile */}
         <div
           className={`overflow-hidden transition-all duration-300 ease-out ${
-            showMediaPlayer ? 'max-h-14 opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
+            showMediaPlayer || isVerticalMobile ? 'max-h-14 opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
           }`}
         >
           <div className="relative flex h-11 sm:h-12 items-center justify-between gap-3 bg-[#040405] px-4 sm:px-6">
@@ -569,8 +647,10 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
 
         {/* Slide-Up Expandable Bottom Menu Drawer */}
         <div
-          className={`overflow-hidden transition-all duration-300 ease-out ${
-            bottomDrawerOpen ? 'max-h-44 opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
+          className={`transition-all duration-300 ease-out ${
+            bottomDrawerOpen
+              ? 'max-h-[65vh] overflow-y-auto opacity-100'
+              : 'max-h-0 overflow-hidden opacity-0 pointer-events-none'
           }`}
         >
           <div className="flex flex-col gap-2 bg-[#0a0a0c] px-4 sm:px-6 py-2.5">
@@ -647,7 +727,7 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
             </div>
 
             {/* Direct Theme Selector Row inside Burger Menu */}
-            <div className="flex items-center gap-1.5 border-t border-white/[0.06] pt-2 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="flex flex-wrap items-center gap-1.5 border-t border-white/[0.06] pt-2">
               <span className="inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-[#8d887f] shrink-0 mr-1">
                 <Palette className="h-3 w-3 text-[#d4b483]" />
                 Theme:
@@ -743,13 +823,29 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
             </button>
             <button
               type="button"
-              onClick={() => setShowMediaPlayer((v) => !v)}
+              onClick={() => {
+                if (isVerticalMobile) {
+                  if (!isBentoHome && activeTab === 'media') {
+                    onReturnToBentoHome();
+                  } else {
+                    onSelectTab('media');
+                  }
+                } else {
+                  setShowMediaPlayer((v) => !v);
+                }
+              }}
               className="flex h-12 w-12 sm:h-8 sm:w-8 items-center justify-center rounded-xl transition active:scale-95 cursor-pointer"
-              title="Toggle Music Player"
+              title={isVerticalMobile ? 'Media' : 'Toggle Music Player'}
               aria-label="Media Player"
             >
               <span className="scale-125 sm:scale-100">
-                <MetallicMusicIcon active={showMediaPlayer || (!isBentoHome && activeTab === 'media')} />
+                <MetallicMusicIcon
+                  active={
+                    isVerticalMobile
+                      ? !isBentoHome && activeTab === 'media'
+                      : showMediaPlayer || (!isBentoHome && activeTab === 'media')
+                  }
+                />
               </span>
             </button>
             <button
