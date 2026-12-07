@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { EyeOff } from 'lucide-react';
+import { EyeOff, LayoutList, Waves } from 'lucide-react';
 import type { DashboardTheme } from '../types/theme';
 import { sampleAudioBands } from '../utils/audioAnalyser';
 
@@ -9,6 +9,8 @@ interface FrostVisualizerProps {
   theme?: DashboardTheme;
   stationName?: string;
   onHide?: () => void;
+  onSwitchToPulseWave?: () => void;
+  onSwitchToCompact?: () => void;
 }
 
 const BANDS = 21; // Matches Frost/Variables.inc (Bands=21)
@@ -29,6 +31,8 @@ export const FrostVisualizer: React.FC<FrostVisualizerProps> = ({
   theme = 'classic',
   stationName,
   onHide,
+  onSwitchToPulseWave,
+  onSwitchToCompact,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const bandsRef = useRef<Float32Array>(new Float32Array(BANDS));
@@ -297,6 +301,30 @@ export const FrostVisualizer: React.FC<FrostVisualizerProps> = ({
           <span className="truncate max-w-[140px] text-zinc-400">
             {isPlaying ? stationName || 'Live Audio' : isLoading ? 'Buffering…' : 'Ready'}
           </span>
+          {onSwitchToPulseWave && (
+            <button
+              type="button"
+              onClick={onSwitchToPulseWave}
+              className="pointer-events-auto inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[9px] font-semibold text-zinc-300 hover:bg-white/15 hover:text-white transition cursor-pointer"
+              title="Switch to Pulse Wave Visualizer"
+              aria-label="Switch to Pulse Wave Visualizer"
+            >
+              <Waves className="h-3 w-3" />
+              <span>Pulse Wave</span>
+            </button>
+          )}
+          {onSwitchToCompact && (
+            <button
+              type="button"
+              onClick={onSwitchToCompact}
+              className="pointer-events-auto inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-1.5 py-0.5 text-[9px] font-semibold text-zinc-300 hover:bg-white/15 hover:text-white transition cursor-pointer"
+              title="Switch to Compact Station Card"
+              aria-label="Switch to Compact Station Card"
+            >
+              <LayoutList className="h-3 w-3" />
+              <span>Card</span>
+            </button>
+          )}
           {onHide && (
             <button
               type="button"

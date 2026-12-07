@@ -40,7 +40,11 @@ import {
   Info,
   Palette,
   Eye,
+  EyeOff,
+  Heart,
   SlidersHorizontal,
+  Sparkles,
+  Waves,
 } from 'lucide-react';
 import type { DashboardTheme } from '../types/theme';
 import type { CarHotspotState, LayoutMode } from './CarScene';
@@ -50,6 +54,7 @@ import { StreamingAppsPanel } from './StreamingAppsPanel';
 import { AboutPanel } from './AboutPanel';
 import { FrostVisualizer } from './FrostVisualizer';
 import { LuminousBeatsVisualizer } from './LuminousBeatsVisualizer';
+import { PulseWaveVisualizer } from './PulseWaveVisualizer';
 import type { DetectedGesture } from '../utils/cabinVision';
 import {
   RADIO_STATIONS,
@@ -187,11 +192,50 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
       return true;
     }
   });
+  const [visualizerStyle, setVisualizerStyle] = useState<'pulse-wave' | 'frost' | 'compact'>(() => {
+    try {
+      const saved = localStorage.getItem('qashqai_visualizer_style');
+      if (saved === 'frost' || saved === 'compact') return saved;
+      return 'pulse-wave';
+    } catch {
+      return 'pulse-wave';
+    }
+  });
+  const [likedStationIds, setLikedStationIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('qashqai_liked_stations');
+      const parsed = raw ? (JSON.parse(raw) as unknown) : null;
+      return Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : [];
+    } catch {
+      return [];
+    }
+  });
   const toggleFrostVisualizer = useCallback(() => {
     setShowFrostVisualizer((prev) => {
       const next = !prev;
       try {
         localStorage.setItem('qashqai_show_frost_visualizer', next ? 'true' : 'false');
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+  const selectVisualizerStyle = useCallback((next: 'pulse-wave' | 'frost' | 'compact') => {
+    setVisualizerStyle(next);
+    try {
+      localStorage.setItem('qashqai_visualizer_style', next);
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+  const toggleFavoriteStation = useCallback((stationId: string) => {
+    setLikedStationIds((prev) => {
+      const next = prev.includes(stationId)
+        ? prev.filter((id) => id !== stationId)
+        : [...prev, stationId];
+      try {
+        localStorage.setItem('qashqai_liked_stations', JSON.stringify(next));
       } catch {
         // Ignore storage errors
       }
@@ -631,22 +675,35 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
   }, [audioRef, localTracks.length, activeAudioSource, localTrackIndex, playLocalTrack]);
 
   // Register bottom dock mini-player toggle & parked-pin map jump
+  const handleToggleActiveAudio = useCallback(() => {
+    if (activeAudioSource === 'local-music' && localTracks.length > 0) {
+      handleToggleLocalMusic();
+    } else {
+      handleToggleStation(activeStation);
+    }
+  }, [activeAudioSource, localTracks.length, handleToggleLocalMusic, handleToggleStation, activeStation]);
+
+  const handleSkipMedia = useCallback(
+    (dir: 1 | -1): string => {
+      if (activeAudioSource === 'local-music' && localTracks.length > 0) {
+        const nextIdx = (localTrackIndex + dir + localTracks.length) % localTracks.length;
+        playLocalTrack(nextIdx);
+        return localTracks[nextIdx]?.name ?? 'Next Track';
+      }
+      const currIdx = RADIO_STATIONS.findIndex((s) => s.id === activeStation.id);
+      const nextStation =
+        RADIO_STATIONS[(currIdx + dir + RADIO_STATIONS.length) % RADIO_STATIONS.length];
+      handleToggleStation(nextStation);
+      return nextStation.name;
+    },
+    [activeAudioSource, localTracks, localTrackIndex, playLocalTrack, activeStation, handleToggleStation]
+  );
+
   useEffect(() => {
     onRegisterMiniPlayToggle(() => {
-      if (activeAudioSource === 'local-music' && localTracks.length > 0) {
-        handleToggleLocalMusic();
-      } else {
-        handleToggleStation(activeStation);
-      }
+      handleToggleActiveAudio();
     });
-  }, [
-    onRegisterMiniPlayToggle,
-    activeAudioSource,
-    localTracks.length,
-    handleToggleLocalMusic,
-    handleToggleStation,
-    activeStation,
-  ]);
+  }, [onRegisterMiniPlayToggle, handleToggleActiveAudio]);
 
   useEffect(() => {
     onRegisterJumpToCoords((coords: string) => {
@@ -675,27 +732,8 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
 
   useEffect(() => {
     if (!onRegisterSkipMedia) return;
-    onRegisterSkipMedia((dir: 1 | -1) => {
-      if (activeAudioSource === 'local-music' && localTracks.length > 0) {
-        const nextIdx = (localTrackIndex + dir + localTracks.length) % localTracks.length;
-        playLocalTrack(nextIdx);
-        return localTracks[nextIdx]?.name ?? 'Next Track';
-      }
-      const currIdx = RADIO_STATIONS.findIndex((s) => s.id === activeStation.id);
-      const nextStation =
-        RADIO_STATIONS[(currIdx + dir + RADIO_STATIONS.length) % RADIO_STATIONS.length];
-      handleToggleStation(nextStation);
-      return nextStation.name;
-    });
-  }, [
-    onRegisterSkipMedia,
-    activeAudioSource,
-    localTracks,
-    localTrackIndex,
-    playLocalTrack,
-    activeStation,
-    handleToggleStation,
-  ]);
+    onRegisterSkipMedia(handleSkipMedia);
+  }, [onRegisterSkipMedia, handleSkipMedia]);
 
   useEffect(() => {
     if (!onRegisterOpenMediaMode) return;
@@ -1627,112 +1665,233 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
             {/* 1. UK Live Radio Presets (Urban, Hip-Hop & Mainstream) */}
             {mediaMode === 'radio' && (
               <div className="flex flex-col gap-2.5">
-                {/* Featured One-Click Active Station */}
-                <button
-                  onClick={() => handleToggleStation(activeStation)}
-                  className={`btn-shine group flex w-full items-center gap-3.5 rounded-2xl border p-3 text-left transition cursor-pointer ${
-                    activeAudioSource === 'radio' && (radioStatus === 'playing' || radioStatus === 'loading')
-                      ? theme === 'volt'
-                        ? 'border-[#e8f500]/55 bg-gradient-to-r from-[#e8f500]/20 via-[#e8f500]/8 to-[#121215]/90 shadow-lg'
-                        : theme === 'obsidian-luxe'
-                          ? 'border-[#d4b483]/50 bg-gradient-to-r from-[#d4b483]/20 via-[#9a7b4f]/12 to-black/50 shadow-lg'
-                          : 'border-pink-500/50 bg-gradient-to-r from-pink-600/25 via-fuchsia-600/15 to-black/40 shadow-lg'
-                      : theme === 'volt'
-                        ? 'border-white/12 bg-[#141417] hover:border-[#e8f500]/40 hover:bg-[#1a1a1f]'
-                        : 'border-white/15 bg-white/[0.05] hover:border-white/30 hover:bg-white/10'
-                  }`}
-                >
-                  <div
-                    className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl font-black tracking-tight text-xs text-center whitespace-pre-line shadow-md ${
-                      theme === 'obsidian-luxe'
-                        ? 'bg-gradient-to-br from-[#2a241b] via-[#171410] to-[#0b0a08] text-[#f0d9b5] border border-[#d4b483]/30'
-                        : theme === 'volt'
-                          ? 'bg-gradient-to-br from-[#232414] via-[#151518] to-[#0b0b0d] text-[#e8f500] border border-[#e8f500]/35'
-                          : `bg-gradient-to-br ${activeStation.gradient} text-white`
-                    }`}
-                  >
-                    {activeStation.shortName}
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-bold text-white">{activeStation.name}</span>
-                      {activeAudioSource === 'radio' && radioStatus === 'playing' && (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-red-400">
-                          <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
-                          LIVE
-                        </span>
-                      )}
-                    </div>
-                    <div className="truncate text-[11px] text-zinc-300">
-                      {activeAudioSource === 'radio' && radioStatus === 'loading'
-                        ? 'Connecting to live stream...'
-                        : activeAudioSource === 'radio' && radioStatus === 'error'
-                          ? activeLiveTrack || 'Stream unavailable — tap to retry'
-                          : activeLiveTrack || activeStation.subtitle}
-                    </div>
-                  </div>
-                  {/* Apple-like equalizer visualizer */}
-                  <div
-                    className="flex h-10 flex-1 min-w-[120px] max-w-[300px] items-end gap-[3px] px-2"
-                    aria-hidden="true"
-                  >
-                    {Array.from({ length: 28 }, (_, idx) => {
-                      const heights = [45, 75, 58, 95, 65, 88, 50, 100, 72, 84, 52, 90, 62, 78];
-                      const height = `${heights[idx % heights.length]}%`;
-                      const delay = `${(idx * 65) % 420}ms`;
-                      const isPlayingNow =
-                        activeAudioSource === 'radio' && radioStatus === 'playing';
-                      return (
-                        <span
-                          key={idx}
-                          className={`flex-1 rounded-full transition-all duration-300 ${
-                            isPlayingNow
-                              ? theme === 'volt'
-                                ? 'apple-eq-bar bg-[#e8f500]'
-                                : 'apple-eq-bar bg-white/85'
-                              : theme === 'volt'
-                                ? 'bg-[#e8f500]/25'
-                                : 'bg-white/25'
-                          }`}
-                          style={{
-                            height: isPlayingNow ? height : '28%',
-                            animationDelay: delay,
-                          }}
-                        />
-                      );
-                    })}
-                  </div>
-                  <div
-                    className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-md group-hover:scale-105 active:scale-95 transition ${
-                      theme === 'volt' ? 'bg-[#e8f500] text-black' : 'bg-white text-black'
-                    }`}
-                  >
-                    {activeAudioSource === 'radio' && radioStatus === 'loading' ? (
-                      <Loader2 className="h-4 w-4 animate-spin" />
-                    ) : activeAudioSource === 'radio' && radioStatus === 'playing' ? (
-                      <Pause className="h-4 w-4 fill-current" />
-                    ) : (
-                      <Play className="h-4 w-4 fill-current ml-0.5" />
-                    )}
-                  </div>
-                </button>
-
-                {/* Radio Visualizer (Luminous Beats in Classic, toggleable Frost in Obsidian Luxe) */}
                 {theme === 'classic' ? (
-                  <LuminousBeatsVisualizer
-                    isPlaying={activeAudioSource === 'radio' && radioStatus === 'playing'}
-                    isLoading={activeAudioSource === 'radio' && radioStatus === 'loading'}
-                    stationName={activeStation.name}
-                    onTogglePlay={() => handleToggleStation(activeStation)}
-                  />
+                  <>
+                    {/* Featured One-Click Active Station (Classic Theme) */}
+                    <button
+                      onClick={() => handleToggleStation(activeStation)}
+                      className={`btn-shine group flex w-full items-center gap-3.5 rounded-2xl border p-3 text-left transition cursor-pointer ${
+                        activeAudioSource === 'radio' && (radioStatus === 'playing' || radioStatus === 'loading')
+                          ? 'border-pink-500/50 bg-gradient-to-r from-pink-600/25 via-fuchsia-600/15 to-black/40 shadow-lg'
+                          : 'border-white/15 bg-white/[0.05] hover:border-white/30 hover:bg-white/10'
+                      }`}
+                    >
+                      <div
+                        className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl font-black tracking-tight text-xs text-center whitespace-pre-line shadow-md bg-gradient-to-br ${activeStation.gradient} text-white`}
+                      >
+                        {activeStation.shortName}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="truncate text-sm font-bold text-white">{activeStation.name}</span>
+                          {activeAudioSource === 'radio' && radioStatus === 'playing' && (
+                            <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-red-400">
+                              <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
+                              LIVE
+                            </span>
+                          )}
+                        </div>
+                        <div className="truncate text-[11px] text-zinc-300">
+                          {activeAudioSource === 'radio' && radioStatus === 'loading'
+                            ? 'Connecting to live stream...'
+                            : activeAudioSource === 'radio' && radioStatus === 'error'
+                              ? activeLiveTrack || 'Stream unavailable — tap to retry'
+                              : activeLiveTrack || activeStation.subtitle}
+                        </div>
+                      </div>
+                      {/* Apple-like equalizer visualizer */}
+                      <div
+                        className="flex h-10 flex-1 min-w-[120px] max-w-[300px] items-end gap-[3px] px-2"
+                        aria-hidden="true"
+                      >
+                        {Array.from({ length: 28 }, (_, idx) => {
+                          const heights = [45, 75, 58, 95, 65, 88, 50, 100, 72, 84, 52, 90, 62, 78];
+                          const height = `${heights[idx % heights.length]}%`;
+                          const delay = `${(idx * 65) % 420}ms`;
+                          const isPlayingNow =
+                            activeAudioSource === 'radio' && radioStatus === 'playing';
+                          return (
+                            <span
+                              key={idx}
+                              className={`flex-1 rounded-full transition-all duration-300 ${
+                                isPlayingNow ? 'apple-eq-bar bg-white/85' : 'bg-white/25'
+                              }`}
+                              style={{
+                                height: isPlayingNow ? height : '28%',
+                                animationDelay: delay,
+                              }}
+                            />
+                          );
+                        })}
+                      </div>
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-md group-hover:scale-105 active:scale-95 transition bg-white text-black">
+                        {activeAudioSource === 'radio' && radioStatus === 'loading' ? (
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : activeAudioSource === 'radio' && radioStatus === 'playing' ? (
+                          <Pause className="h-4 w-4 fill-current" />
+                        ) : (
+                          <Play className="h-4 w-4 fill-current ml-0.5" />
+                        )}
+                      </div>
+                    </button>
+                    <LuminousBeatsVisualizer
+                      isPlaying={activeAudioSource === 'radio' && radioStatus === 'playing'}
+                      isLoading={activeAudioSource === 'radio' && radioStatus === 'loading'}
+                      stationName={activeStation.name}
+                      onTogglePlay={() => handleToggleStation(activeStation)}
+                    />
+                  </>
                 ) : showFrostVisualizer ? (
-                  <FrostVisualizer
-                    isPlaying={activeAudioSource === 'radio' && radioStatus === 'playing'}
-                    isLoading={activeAudioSource === 'radio' && radioStatus === 'loading'}
-                    theme={theme}
-                    stationName={activeStation.name}
-                    onHide={toggleFrostVisualizer}
-                  />
+                  visualizerStyle === 'pulse-wave' ? (
+                    <PulseWaveVisualizer
+                      isPlaying={activeAudioSource === 'radio' && radioStatus === 'playing'}
+                      isLoading={activeAudioSource === 'radio' && radioStatus === 'loading'}
+                      theme={theme}
+                      stationName={activeStation.name}
+                      trackTitle={activeLiveTrack || activeStation.subtitle}
+                      onTogglePlay={() => handleToggleStation(activeStation)}
+                      onPrev={() => handleSkipMedia(-1)}
+                      onNext={() => handleSkipMedia(1)}
+                      isFavorite={likedStationIds.includes(activeStation.id)}
+                      onToggleFavorite={() => toggleFavoriteStation(activeStation.id)}
+                      onHide={toggleFrostVisualizer}
+                      onSwitchToFrost={() => selectVisualizerStyle('frost')}
+                      onSwitchToCompact={() => selectVisualizerStyle('compact')}
+                    />
+                  ) : visualizerStyle === 'frost' ? (
+                    <FrostVisualizer
+                      isPlaying={activeAudioSource === 'radio' && radioStatus === 'playing'}
+                      isLoading={activeAudioSource === 'radio' && radioStatus === 'loading'}
+                      theme={theme}
+                      stationName={activeStation.name}
+                      onHide={toggleFrostVisualizer}
+                      onSwitchToPulseWave={() => selectVisualizerStyle('pulse-wave')}
+                      onSwitchToCompact={() => selectVisualizerStyle('compact')}
+                    />
+                  ) : (
+                    <div className="flex flex-col gap-1.5">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => selectVisualizerStyle('pulse-wave')}
+                          className="inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-zinc-300 hover:bg-white/15 hover:text-white transition cursor-pointer"
+                          title="Switch to Pulse Wave Visualizer"
+                          aria-label="Switch to Pulse Wave Visualizer"
+                        >
+                          <Waves className="h-3 w-3" />
+                          <span>Pulse Wave</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => selectVisualizerStyle('frost')}
+                          className="inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-zinc-300 hover:bg-white/15 hover:text-white transition cursor-pointer"
+                          title="Switch to Frost Visualizer"
+                          aria-label="Switch to Frost Visualizer"
+                        >
+                          <Sparkles className="h-3 w-3" />
+                          <span>Frost</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={toggleFrostVisualizer}
+                          className="inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider text-zinc-300 hover:bg-white/15 hover:text-white transition cursor-pointer"
+                          title="Hide Station Card"
+                          aria-label="Hide Station Card"
+                        >
+                          <EyeOff className="h-3 w-3" />
+                          <span>Hide</span>
+                        </button>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleToggleStation(activeStation)}
+                        className={`btn-shine group flex w-full items-center gap-3.5 rounded-2xl border p-3 text-left transition cursor-pointer ${
+                          activeAudioSource === 'radio' && (radioStatus === 'playing' || radioStatus === 'loading')
+                            ? theme === 'volt'
+                              ? 'border-[#e8f500]/55 bg-gradient-to-r from-[#e8f500]/20 via-[#e8f500]/8 to-[#121215]/90 shadow-lg'
+                              : theme === 'obsidian-luxe'
+                                ? 'border-[#d4b483]/50 bg-gradient-to-r from-[#d4b483]/20 via-[#9a7b4f]/12 to-black/50 shadow-lg'
+                                : 'border-pink-500/50 bg-gradient-to-r from-pink-600/25 via-fuchsia-600/15 to-black/40 shadow-lg'
+                            : theme === 'volt'
+                              ? 'border-white/12 bg-[#141417] hover:border-[#e8f500]/40 hover:bg-[#1a1a1f]'
+                              : 'border-white/15 bg-white/[0.05] hover:border-white/30 hover:bg-white/10'
+                        }`}
+                      >
+                        <div
+                          className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-xl font-black tracking-tight text-xs text-center whitespace-pre-line shadow-md ${
+                            theme === 'obsidian-luxe'
+                              ? 'bg-gradient-to-br from-[#2a241b] via-[#171410] to-[#0b0a08] text-[#f0d9b5] border border-[#d4b483]/30'
+                              : theme === 'volt'
+                                ? 'bg-gradient-to-br from-[#232414] via-[#151518] to-[#0b0b0d] text-[#e8f500] border border-[#e8f500]/35'
+                                : `bg-gradient-to-br ${activeStation.gradient} text-white`
+                          }`}
+                        >
+                          {activeStation.shortName}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <span className="truncate text-sm font-bold text-white">{activeStation.name}</span>
+                            {activeAudioSource === 'radio' && radioStatus === 'playing' && (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-red-400">
+                                <span className="h-1.5 w-1.5 rounded-full bg-red-500 animate-pulse" />
+                                LIVE
+                              </span>
+                            )}
+                          </div>
+                          <div className="truncate text-[11px] text-zinc-300">
+                            {activeAudioSource === 'radio' && radioStatus === 'loading'
+                              ? 'Connecting to live stream...'
+                              : activeAudioSource === 'radio' && radioStatus === 'error'
+                                ? activeLiveTrack || 'Stream unavailable — tap to retry'
+                                : activeLiveTrack || activeStation.subtitle}
+                          </div>
+                        </div>
+                        <div
+                          className="flex h-10 flex-1 min-w-[120px] max-w-[300px] items-end gap-[3px] px-2"
+                          aria-hidden="true"
+                        >
+                          {Array.from({ length: 28 }, (_, idx) => {
+                            const heights = [45, 75, 58, 95, 65, 88, 50, 100, 72, 84, 52, 90, 62, 78];
+                            const height = `${heights[idx % heights.length]}%`;
+                            const delay = `${(idx * 65) % 420}ms`;
+                            const isPlayingNow =
+                              activeAudioSource === 'radio' && radioStatus === 'playing';
+                            return (
+                              <span
+                                key={idx}
+                                className={`flex-1 rounded-full transition-all duration-300 ${
+                                  isPlayingNow
+                                    ? theme === 'volt'
+                                      ? 'apple-eq-bar bg-[#e8f500]'
+                                      : 'apple-eq-bar bg-white/85'
+                                    : theme === 'volt'
+                                      ? 'bg-[#e8f500]/25'
+                                      : 'bg-white/25'
+                                }`}
+                                style={{
+                                  height: isPlayingNow ? height : '28%',
+                                  animationDelay: delay,
+                                }}
+                              />
+                            );
+                          })}
+                        </div>
+                        <div
+                          className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full shadow-md group-hover:scale-105 active:scale-95 transition ${
+                            theme === 'volt' ? 'bg-[#e8f500] text-black' : 'bg-white text-black'
+                          }`}
+                        >
+                          {activeAudioSource === 'radio' && radioStatus === 'loading' ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : activeAudioSource === 'radio' && radioStatus === 'playing' ? (
+                            <Pause className="h-4 w-4 fill-current" />
+                          ) : (
+                            <Play className="h-4 w-4 fill-current ml-0.5" />
+                          )}
+                        </div>
+                      </button>
+                    </div>
+                  )
                 ) : (
                   <button
                     type="button"
@@ -1742,9 +1901,21 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                         ? 'border border-white/10 bg-[#141417] text-[#e8f500] hover:bg-[#1a1a1f]'
                         : 'bg-white/[0.03] text-[#d4b483] hover:bg-white/[0.06]'
                     }`}
-                    aria-label="Show Frost Visualizer"
+                    aria-label={
+                      visualizerStyle === 'pulse-wave'
+                        ? 'Show Pulse Wave Visualizer'
+                        : visualizerStyle === 'frost'
+                          ? 'Show Frost Visualizer'
+                          : 'Show Station Card'
+                    }
                   >
-                    <span>Frost Visualizer Hidden</span>
+                    <span>
+                      {visualizerStyle === 'pulse-wave'
+                        ? 'Pulse Wave Visualizer Hidden'
+                        : visualizerStyle === 'frost'
+                          ? 'Frost Visualizer Hidden'
+                          : 'Station Card Hidden'}
+                    </span>
                     <span
                       className={`inline-flex items-center gap-1 ${
                         theme === 'volt' ? 'text-[#f4ff66]' : 'text-[#f0d9b5]'
@@ -2164,15 +2335,75 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
               </div>
             )}
 
-            {/* Shared Master Volume Bar */}
-            <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2.5">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="truncate text-[11px] text-zinc-400">
+            {/* Shared Transport + Master Volume Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-2.5">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => handleSkipMedia(-1)}
+                  className="btn-shine flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.06] text-zinc-200 hover:bg-white/15 hover:text-white transition cursor-pointer"
+                  aria-label="Previous track or station"
+                  title="Previous"
+                >
+                  <SkipBack className="h-3.5 w-3.5 fill-current" />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggleActiveAudio}
+                  className={`btn-shine flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition cursor-pointer ${
+                    theme === 'volt'
+                      ? 'bg-[#e8f500] text-black hover:bg-[#f4ff66]'
+                      : theme === 'obsidian-luxe'
+                        ? 'bg-[#d4b483] text-black hover:bg-[#e6cc9f]'
+                        : 'bg-white text-black hover:bg-zinc-200'
+                  }`}
+                  aria-label={
+                    (activeAudioSource === 'radio' && radioStatus === 'playing') ||
+                    (activeAudioSource === 'local-music' && localPlaying)
+                      ? 'Pause'
+                      : 'Play'
+                  }
+                  title="Play / Pause"
+                >
+                  {(activeAudioSource === 'radio' && radioStatus === 'playing') ||
+                  (activeAudioSource === 'local-music' && localPlaying) ? (
+                    <Pause className="h-3.5 w-3.5 fill-current" />
+                  ) : (
+                    <Play className="h-3.5 w-3.5 fill-current ml-0.5" />
+                  )}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSkipMedia(1)}
+                  className="btn-shine flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.06] text-zinc-200 hover:bg-white/15 hover:text-white transition cursor-pointer"
+                  aria-label="Next track or station"
+                  title="Next"
+                >
+                  <SkipForward className="h-3.5 w-3.5 fill-current" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => toggleFavoriteStation(activeStation.id)}
+                  className="btn-shine flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.06] hover:bg-white/15 transition cursor-pointer"
+                  aria-label="Favorite active station"
+                  title={likedStationIds.includes(activeStation.id) ? 'Remove favorite' : 'Favorite station'}
+                >
+                  <Heart
+                    className={`h-3.5 w-3.5 transition ${
+                      likedStationIds.includes(activeStation.id)
+                        ? theme === 'volt'
+                          ? 'fill-[#e8f500] text-[#e8f500]'
+                          : 'fill-[#d4b483] text-[#d4b483]'
+                        : 'text-zinc-300'
+                    }`}
+                  />
+                </button>
+                <span className="truncate text-[11px] text-zinc-400 ml-1">
                   {activeAudioSource === 'radio'
                     ? `${activeStation.name} Live`
                     : activeAudioSource === 'local-music'
                       ? 'Local Audio'
-                      : 'Master Volume'}
+                      : activeStation.name}
                 </span>
                 <button
                   type="button"

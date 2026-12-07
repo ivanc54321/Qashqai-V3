@@ -253,6 +253,8 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
   const greeting = useMemo(() => getGreeting(), []);
   const isBentoHome = menuCollapsed;
   const isVerticalMobile = layoutMode === 'vertical-mobile';
+  const isMediaPageOpen = !isBentoHome && activeTab === 'media';
+  const showBottomMediaBar = !isMediaPageOpen && (showMediaPlayer || isVerticalMobile);
 
   return (
     <div className="pointer-events-none fixed inset-0 z-20 flex flex-col justify-between">
@@ -537,10 +539,10 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
 
       {/* Bottom Stack: Toggleable Media Bar + Slide-Up Controls Drawer + Minimal Metallic Climate Dock */}
       <div className="pointer-events-auto shrink-0 flex flex-col bg-black/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-18px_44px_rgba(0,0,0,0.92)]">
-        {/* Music Player Bar — visible when Media button is pressed OR always on vertical mobile */}
+        {/* Music Player Bar — visible when Media button is pressed OR on vertical mobile, hidden when Media side panel is open */}
         <div
           className={`overflow-hidden transition-all duration-300 ease-out ${
-            showMediaPlayer || isVerticalMobile ? 'max-h-14 opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
+            showBottomMediaBar ? 'max-h-14 opacity-100' : 'max-h-0 opacity-0 pointer-events-none'
           }`}
         >
           <div className="relative flex h-11 sm:h-12 items-center justify-between gap-3 bg-[#040405] px-4 sm:px-6">
@@ -871,12 +873,10 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
             <button
               type="button"
               onClick={() => {
-                if (isVerticalMobile) {
-                  if (!isBentoHome && activeTab === 'media') {
-                    onReturnToBentoHome();
-                  } else {
-                    onSelectTab('media');
-                  }
+                if (isMediaPageOpen) {
+                  onReturnToBentoHome();
+                } else if (isVerticalMobile) {
+                  onSelectTab('media');
                 } else {
                   setShowMediaPlayer((v) => !v);
                 }
