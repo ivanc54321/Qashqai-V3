@@ -166,8 +166,8 @@ body,
   box-shadow: none !important;
 }
 
-[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .rounded-3xl,
-[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .rounded-2xl {
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .rounded-3xl:not(.map-no-blur),
+[data-theme="obsidian-luxe"] .obsidian-menustrip-scope .rounded-2xl:not(.map-no-blur) {
   background: linear-gradient(175deg, rgba(18, 17, 15, 0.34) 0%, rgba(8, 8, 10, 0.26) 100%) !important;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);

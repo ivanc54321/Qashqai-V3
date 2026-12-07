@@ -55,6 +55,7 @@ import { AboutPanel } from './AboutPanel';
 import { FrostVisualizer } from './FrostVisualizer';
 import { LuminousBeatsVisualizer } from './LuminousBeatsVisualizer';
 import { PulseWaveVisualizer } from './PulseWaveVisualizer';
+import { AndroidAutoNavMap } from './AndroidAutoNavMap';
 import type { DetectedGesture } from '../utils/cabinVision';
 import {
   RADIO_STATIONS,
@@ -126,6 +127,8 @@ interface MenuStripProps {
   onRegisterCabinCamControl?: (api: CabinCamControlApi) => void;
   theme?: DashboardTheme;
   onToggleTheme?: () => void;
+  isNavFullscreen?: boolean;
+  onToggleNavFullscreen?: () => void;
 }
 
 type ActiveAudioSource = 'none' | 'radio' | 'local-music';
@@ -182,6 +185,8 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
   onRegisterCabinCamControl,
   theme = 'classic',
   onToggleTheme,
+  isNavFullscreen = false,
+  onToggleNavFullscreen,
 }) => {
   const isCompact = layoutMode !== 'horizontal-tablet';
   const [mediaMode, setMediaMode] = useState<MediaMode>('radio');
@@ -1199,263 +1204,308 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
           </div>
         )}
 
-        {/* Tab 2: Full-Height Tesla-Style Dark Google Maps Navigation */}
-        {activeTab === 'navigation' && (
-          <div
-            className={`relative flex-1 w-full overflow-hidden rounded-3xl border border-white/15 bg-zinc-950 shadow-2xl ${
-              isCompact ? 'min-h-[180px]' : 'min-h-[340px]'
-            }`}
-          >
-            <iframe
-              title="Google Maps Navigation"
-              src={`https://maps.google.com/maps?q=${encodeURIComponent(gpsCoords && mapLabel === 'My GPS Location' ? gpsCoords : mapQuery)}&t=${mapStyle === 'satellite' ? 'k' : ''}&z=14&ie=UTF8&iwloc=&output=embed`}
-              loading="lazy"
-              referrerPolicy="no-referrer-when-downgrade"
-              className="h-full w-full border-0"
-              style={
-                mapStyle === 'dark'
-                  ? {
-                      filter:
-                        'invert(92%) hue-rotate(180deg) brightness(90%) contrast(96%) saturate(70%)',
-                    }
-                  : {
-                      filter: 'brightness(88%) contrast(106%) saturate(90%)',
-                    }
+        {/* Tab 2: Google Maps Navigation (3D Android Automotive Night-Nav in Classic only; original Google Maps in other themes) */}
+        {activeTab === 'navigation' &&
+          (theme === 'classic' ? (
+            <AndroidAutoNavMap
+              mapQuery={mapQuery}
+              mapLabel={mapLabel}
+              activeDest={activeDest}
+              onSelectDest={(idx, query, label) => {
+                setActiveDest(idx);
+                setMapQuery(query);
+                setMapLabel(label);
+              }}
+              onSearchSubmit={(query, label) => {
+                setMapQuery(query);
+                setMapLabel(label);
+              }}
+              onResetRoute={() => {
+                setActiveDest(0);
+                setMapQuery(DESTINATIONS[0].query);
+                setMapLabel(DESTINATIONS[0].name);
+              }}
+              gpsCoords={gpsCoords}
+              speedLimit={speedLimit}
+              isOverSpeed={isOverSpeed}
+              nearestCamera={nearestCamera}
+              timeStr={timeStr}
+              isCompact={isCompact}
+              layoutMode={layoutMode}
+              onOpenFullscreen={() => setMapFullscreen(true)}
+              isFullscreen={isNavFullscreen}
+              onToggleFullscreen={onToggleNavFullscreen}
+              mapStyle={mapStyle}
+              onToggleMapStyle={() =>
+                setMapStyle((s) => (s === 'dark' ? 'satellite' : 'dark'))
               }
             />
+          ) : (
+            <div
+              className={`map-no-blur relative flex-1 w-full overflow-hidden rounded-3xl border border-white/15 bg-zinc-950 shadow-2xl ${
+                isCompact ? 'min-h-[180px]' : 'min-h-[340px]'
+              }`}
+            >
+              <iframe
+                title="Google Maps Navigation"
+                src={`https://maps.google.com/maps?q=${encodeURIComponent(gpsCoords && mapLabel === 'My GPS Location' ? gpsCoords : mapQuery)}&t=${mapStyle === 'satellite' ? 'k' : ''}&z=14&ie=UTF8&iwloc=&output=embed`}
+                loading="lazy"
+                referrerPolicy="no-referrer-when-downgrade"
+                className="h-full w-full border-0"
+                style={
+                  mapStyle === 'dark'
+                    ? {
+                        filter:
+                          'invert(92%) hue-rotate(180deg) brightness(90%) contrast(96%) saturate(70%)',
+                      }
+                    : {
+                        filter: 'brightness(88%) contrast(106%) saturate(90%)',
+                      }
+                }
+              />
 
-            <div className="pointer-events-none absolute inset-0 rounded-3xl ring-1 ring-inset ring-white/10 shadow-[inset_0_0_28px_rgba(0,0,0,0.6)]" />
+              <div className="map-no-blur pointer-events-none absolute inset-0 rounded-3xl ring-1 ring-inset ring-white/10 shadow-[inset_0_0_28px_rgba(0,0,0,0.6)]" />
 
-            {/* Floating Top-Left: Compact Speed + Turn Pill (tap to expand details) */}
-            <div className="absolute left-3 top-3 flex flex-col items-start gap-2">
-              <button
-                type="button"
-                onClick={() => toggleMapPanel('hud')}
-                aria-label="Toggle route and speed camera details"
-                title="Tap for route & speed camera details"
-                className="flex h-10 items-center gap-2 rounded-full border border-white/15 bg-black/80 pl-1 pr-3 text-white backdrop-blur-md shadow-xl hover:bg-black/90 transition cursor-pointer"
-              >
-                <span
-                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-[3px] border-red-500 bg-white text-[11px] font-black text-zinc-950 ${
-                    isOverSpeed ? 'animate-pulse ring-2 ring-red-500/60' : ''
-                  }`}
+              {/* Floating Top-Left: Compact Speed + Turn Pill (tap to expand details) */}
+              <div className="absolute left-3 top-3 flex flex-col items-start gap-2">
+                <button
+                  type="button"
+                  onClick={() => toggleMapPanel('hud')}
+                  aria-label="Toggle route and speed camera details"
+                  title="Tap for route & speed camera details"
+                  className="flex h-10 items-center gap-2 rounded-full border border-white/15 bg-black/80 pl-1 pr-3 text-white backdrop-blur-md shadow-xl hover:bg-black/90 transition cursor-pointer"
                 >
-                  {speedLimit}
-                </span>
-                <span className="inline-flex items-center gap-1 text-xs font-bold text-white">
-                  <ArrowUp className="h-3.5 w-3.5 text-blue-400" />
-                  {DESTINATIONS[activeDest]?.distance ?? '2.1 mi'}
-                </span>
-                {nearestCamera && (
-                  <span className="inline-flex items-center gap-1 border-l border-white/15 pl-2 text-[10px] font-semibold text-amber-300">
-                    <Camera className="h-3 w-3 text-amber-400" />
-                    {nearestCamera.meters < 1000
-                      ? `${Math.round(nearestCamera.meters)}m`
-                      : `${(nearestCamera.meters / 1609.34).toFixed(1)}mi`}
+                  <span
+                    className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-[3px] border-red-500 bg-white text-[11px] font-black text-zinc-950 ${
+                      isOverSpeed ? 'animate-pulse ring-2 ring-red-500/60' : ''
+                    }`}
+                  >
+                    {speedLimit}
                   </span>
-                )}
-              </button>
-
-              {activeMapPanel === 'hud' && (
-                <div className="flex w-56 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-2xl border border-white/15 bg-black/85 p-3 backdrop-blur-xl shadow-2xl">
-                  <div className="flex items-center gap-2 rounded-xl bg-blue-600/95 px-2.5 py-2 text-white">
-                    <ArrowUp className="h-4 w-4 shrink-0" />
-                    <div className="min-w-0">
-                      <div className="text-xs font-bold leading-tight">
-                        {DESTINATIONS[activeDest]?.distance ?? '2.1 mi'}
-                      </div>
-                      <div className="truncate text-[10px] text-blue-100">
-                        Toward {mapLabel}
-                      </div>
-                    </div>
-                  </div>
+                  <span className="inline-flex items-center gap-1 text-xs font-bold text-white">
+                    <ArrowUp className="h-3.5 w-3.5 text-blue-400" />
+                    {DESTINATIONS[activeDest]?.distance ?? '2.1 mi'}
+                  </span>
                   {nearestCamera && (
-                    <div className="flex items-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-200">
-                      <Camera className="h-3.5 w-3.5 shrink-0 text-amber-400" />
-                      <span className="min-w-0 flex-1 truncate" title={nearestCamera.camera.name}>
-                        {nearestCamera.camera.name}
-                      </span>
-                      <span className="shrink-0 font-semibold">
-                        {nearestCamera.meters < 1000
-                          ? `${Math.round(nearestCamera.meters)}m`
-                          : `${(nearestCamera.meters / 1609.34).toFixed(1)}mi`}
-                      </span>
-                    </div>
+                    <span className="inline-flex items-center gap-1 border-l border-white/15 pl-2 text-[10px] font-semibold text-amber-300">
+                      <Camera className="h-3 w-3 text-amber-400" />
+                      {nearestCamera.meters < 1000
+                        ? `${Math.round(nearestCamera.meters)}m`
+                        : `${(nearestCamera.meters / 1609.34).toFixed(1)}mi`}
+                    </span>
                   )}
-                </div>
-              )}
-            </div>
+                </button>
 
-            {/* Floating Top-Right: Compact Expandable Icon Controls (one panel open at a time) */}
-            <div className="absolute right-3 top-3 flex flex-col items-end gap-2">
-              <div className="flex items-center gap-1.5 rounded-2xl border border-white/15 bg-black/80 p-1 backdrop-blur-md shadow-xl">
-                <button
-                  type="button"
-                  onClick={() => toggleMapPanel('search')}
-                  aria-label="Search postcode or place"
-                  title="Search"
-                  className={`flex h-8 w-8 items-center justify-center rounded-xl transition cursor-pointer ${
-                    activeMapPanel === 'search'
-                      ? 'bg-white text-black'
-                      : 'text-zinc-200 hover:bg-white/15 hover:text-white'
-                  }`}
-                >
-                  <Search className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toggleMapPanel('route')}
-                  aria-label="Destinations and route"
-                  title="Destinations & Route"
-                  className={`flex h-8 w-8 items-center justify-center rounded-xl transition cursor-pointer ${
-                    activeMapPanel === 'route'
-                      ? 'bg-white text-black'
-                      : 'text-zinc-200 hover:bg-white/15 hover:text-white'
-                  }`}
-                >
-                  <MapPin className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => toggleMapPanel('layers')}
-                  aria-label="Map style and GPS"
-                  title="Map Style & GPS"
-                  className={`flex h-8 w-8 items-center justify-center rounded-xl transition cursor-pointer ${
-                    activeMapPanel === 'layers'
-                      ? 'bg-white text-black'
-                      : 'text-zinc-200 hover:bg-white/15 hover:text-white'
-                  }`}
-                >
-                  <Layers className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMapFullscreen(true)}
-                  className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-200 hover:bg-white/15 hover:text-white transition cursor-pointer"
-                  aria-label="Expand map fullscreen"
-                  title="Fullscreen Map"
-                >
-                  <Maximize2 className="h-4 w-4" />
-                </button>
+                {activeMapPanel === 'hud' && (
+                  <div className="flex w-56 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-2xl border border-white/15 bg-black/85 p-3 backdrop-blur-xl shadow-2xl">
+                    <div className="flex items-center gap-2 rounded-xl bg-blue-600/95 px-2.5 py-2 text-white">
+                      <ArrowUp className="h-4 w-4 shrink-0" />
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold leading-tight">
+                          {DESTINATIONS[activeDest]?.distance ?? '2.1 mi'}
+                        </div>
+                        <div className="truncate text-[10px] text-blue-100">
+                          Toward {mapLabel}
+                        </div>
+                      </div>
+                    </div>
+                    {nearestCamera && (
+                      <div className="flex items-center gap-1.5 rounded-xl border border-amber-400/30 bg-amber-500/10 px-2.5 py-1.5 text-[11px] font-medium text-amber-200">
+                        <Camera className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                        <span className="min-w-0 flex-1 truncate" title={nearestCamera.camera.name}>
+                          {nearestCamera.camera.name}
+                        </span>
+                        <span className="shrink-0 font-semibold">
+                          {nearestCamera.meters < 1000
+                            ? `${Math.round(nearestCamera.meters)}m`
+                            : `${(nearestCamera.meters / 1609.34).toFixed(1)}mi`}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
 
-              {activeMapPanel === 'search' && (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const trimmed = searchQuery.trim();
-                    if (!trimmed) return;
-                    setMapQuery(trimmed);
-                    setMapLabel(trimmed);
-                    setActiveMapPanel(null);
-                  }}
-                  className="flex items-center gap-1 rounded-xl border border-white/15 bg-black/85 p-1.5 backdrop-blur-xl shadow-2xl"
-                >
-                  <Search className="ml-1.5 h-3.5 w-3.5 shrink-0 text-zinc-400" />
-                  <input
-                    type="text"
-                    autoFocus
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search postcode..."
-                    className={`${
-                      layoutMode === 'vertical-mobile' ? 'w-28' : 'w-40 sm:w-48'
-                    } bg-transparent px-1 py-1 text-xs text-white placeholder-zinc-500 outline-none`}
-                  />
-                  <button
-                    type="submit"
-                    className="rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/25 transition cursor-pointer"
-                  >
-                    Go
-                  </button>
-                </form>
-              )}
-
-              {activeMapPanel === 'layers' && (
-                <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/85 p-1.5 backdrop-blur-xl shadow-2xl">
-                  {gpsCoords && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setMapQuery(gpsCoords);
-                        setMapLabel('My GPS Location');
-                        setActiveMapPanel(null);
-                      }}
-                      className="rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25 transition cursor-pointer"
-                    >
-                      My GPS
-                    </button>
-                  )}
+              {/* Floating Top-Right: Compact Expandable Icon Controls (one panel open at a time) */}
+              <div className="absolute right-3 top-3 flex flex-col items-end gap-2">
+                <div className="flex items-center gap-1.5 rounded-2xl border border-white/15 bg-black/80 p-1 backdrop-blur-md shadow-xl">
                   <button
                     type="button"
-                    onClick={() => setMapStyle((s) => (s === 'dark' ? 'satellite' : 'dark'))}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-zinc-100 hover:bg-white/20 transition cursor-pointer"
-                    title="Switch Dark / Satellite map"
+                    onClick={() => toggleMapPanel('search')}
+                    aria-label="Search postcode or place"
+                    title="Search"
+                    className={`flex h-8 w-8 items-center justify-center rounded-xl transition cursor-pointer ${
+                      activeMapPanel === 'search'
+                        ? 'bg-white text-black'
+                        : 'text-zinc-200 hover:bg-white/15 hover:text-white'
+                    }`}
                   >
-                    <Layers className="h-3.5 w-3.5" />
-                    <span>{mapStyle === 'dark' ? 'Dark' : 'Satellite'}</span>
+                    <Search className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleMapPanel('route')}
+                    aria-label="Destinations and route"
+                    title="Destinations & Route"
+                    className={`flex h-8 w-8 items-center justify-center rounded-xl transition cursor-pointer ${
+                      activeMapPanel === 'route'
+                        ? 'bg-white text-black'
+                        : 'text-zinc-200 hover:bg-white/15 hover:text-white'
+                    }`}
+                  >
+                    <MapPin className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => toggleMapPanel('layers')}
+                    aria-label="Map style and GPS"
+                    title="Map Style & GPS"
+                    className={`flex h-8 w-8 items-center justify-center rounded-xl transition cursor-pointer ${
+                      activeMapPanel === 'layers'
+                        ? 'bg-white text-black'
+                        : 'text-zinc-200 hover:bg-white/15 hover:text-white'
+                    }`}
+                  >
+                    <Layers className="h-4 w-4" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMapFullscreen(true)}
+                    className="flex h-8 w-8 items-center justify-center rounded-xl text-zinc-200 hover:bg-white/15 hover:text-white transition cursor-pointer"
+                    aria-label="Expand map fullscreen"
+                    title="Fullscreen Map"
+                  >
+                    <Maximize2 className="h-4 w-4" />
                   </button>
                 </div>
-              )}
 
-              {activeMapPanel === 'route' && (
-                <div className="flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-2xl border border-white/15 bg-black/85 p-3 backdrop-blur-xl shadow-2xl">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="min-w-0">
-                      <div className="truncate text-xs font-bold text-white">{mapLabel}</div>
-                      <div className="text-[11px] text-zinc-400">
-                        {DESTINATIONS[activeDest]?.eta ?? 'Live'} ·{' '}
-                        {DESTINATIONS[activeDest]?.distance ?? 'Route'}
-                      </div>
-                    </div>
-                    <a
-                      href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapQuery)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-black hover:bg-zinc-200 transition"
+                {activeMapPanel === 'search' && (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const trimmed = searchQuery.trim();
+                      if (!trimmed) return;
+                      setMapQuery(trimmed);
+                      setMapLabel(trimmed);
+                      setActiveMapPanel(null);
+                    }}
+                    className="flex items-center gap-1 rounded-xl border border-white/15 bg-black/85 p-1.5 backdrop-blur-xl shadow-2xl"
+                  >
+                    <Search className="ml-1.5 h-3.5 w-3.5 shrink-0 text-zinc-400" />
+                    <input
+                      type="text"
+                      autoFocus
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                      placeholder="Search postcode..."
+                      className={`${
+                        layoutMode === 'vertical-mobile' ? 'w-28' : 'w-40 sm:w-48'
+                      } bg-transparent px-1 py-1 text-xs text-white placeholder-zinc-500 outline-none`}
+                    />
+                    <button
+                      type="submit"
+                      className="rounded-lg bg-white/15 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-white/25 transition cursor-pointer"
                     >
-                      <span>Start GPS</span>
-                      <ExternalLink className="h-2.5 w-2.5" />
-                    </a>
+                      Go
+                    </button>
+                  </form>
+                )}
+
+                {activeMapPanel === 'layers' && (
+                  <div className="flex items-center gap-1.5 rounded-xl border border-white/15 bg-black/85 p-1.5 backdrop-blur-xl shadow-2xl">
+                    {gpsCoords && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setMapQuery(gpsCoords);
+                          setMapLabel('My GPS Location');
+                          setActiveMapPanel(null);
+                        }}
+                        className="rounded-lg border border-sky-400/40 bg-sky-500/15 px-2.5 py-1 text-[11px] font-semibold text-sky-300 hover:bg-sky-500/25 transition cursor-pointer"
+                      >
+                        My GPS
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setMapStyle((s) => (s === 'dark' ? 'satellite' : 'dark'))}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-zinc-100 hover:bg-white/20 transition cursor-pointer"
+                      title="Switch Dark / Satellite map"
+                    >
+                      <Layers className="h-3.5 w-3.5" />
+                      <span>{mapStyle === 'dark' ? 'Dark' : 'Satellite'}</span>
+                    </button>
                   </div>
-                  <div className="flex flex-wrap gap-1.5 border-t border-white/10 pt-2">
-                    {filteredDests.map((dest) => {
-                      const idx = DESTINATIONS.indexOf(dest);
-                      const isSelected = mapQuery === dest.query;
-                      return (
-                        <button
-                          key={dest.name}
-                          type="button"
-                          onClick={() => {
-                            setActiveDest(idx);
-                            setMapQuery(dest.query);
-                            setMapLabel(dest.name);
-                            setActiveMapPanel(null);
-                          }}
-                          className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
-                            isSelected
-                              ? 'border-white/40 bg-white text-black font-semibold'
-                              : 'border-white/15 bg-white/5 text-zinc-200 hover:bg-white/15'
-                          }`}
-                        >
-                          <MapPin className="h-3 w-3" />
-                          <span>{dest.name}</span>
-                        </button>
-                      );
-                    })}
+                )}
+
+                {activeMapPanel === 'route' && (
+                  <div className="flex w-64 max-w-[calc(100vw-2rem)] flex-col gap-2 rounded-2xl border border-white/15 bg-black/85 p-3 backdrop-blur-xl shadow-2xl">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-bold text-white">{mapLabel}</div>
+                        <div className="text-[11px] text-zinc-400">
+                          {DESTINATIONS[activeDest]?.eta ?? 'Live'} ·{' '}
+                          {DESTINATIONS[activeDest]?.distance ?? 'Route'}
+                        </div>
+                      </div>
+                      <a
+                        href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapQuery)}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[10px] font-bold text-black hover:bg-zinc-200 transition"
+                      >
+                        <span>Start GPS</span>
+                        <ExternalLink className="h-2.5 w-2.5" />
+                      </a>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 border-t border-white/10 pt-2">
+                      {filteredDests.map((dest) => {
+                        const idx = DESTINATIONS.indexOf(dest);
+                        const isSelected = mapQuery === dest.query;
+                        return (
+                          <button
+                            key={dest.name}
+                            type="button"
+                            onClick={() => {
+                              setActiveDest(idx);
+                              setMapQuery(dest.query);
+                              setMapLabel(dest.name);
+                              setActiveMapPanel(null);
+                            }}
+                            className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
+                              isSelected
+                                ? 'border-white/40 bg-white text-black font-semibold'
+                                : 'border-white/15 bg-white/5 text-zinc-200 hover:bg-white/15'
+                            }`}
+                          >
+                            <MapPin className="h-3 w-3" />
+                            <span>{dest.name}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          ))}
 
         {/* Fullscreen Dark Google Maps Overlay */}
         {mapFullscreen && (
-          <div className="fixed inset-0 z-50 flex flex-col bg-black/95 p-4 backdrop-blur-md">
+          <div
+            className={`fixed inset-0 z-50 flex flex-col p-4 backdrop-blur-md ${
+              theme === 'classic' ? 'bg-[#111317]/95' : 'bg-black/95'
+            }`}
+          >
             <div className="mb-3 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/10 text-white">
+                <div
+                  className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl text-white ${
+                    theme === 'classic'
+                      ? 'border border-white/10 bg-[#1f2124]'
+                      : 'bg-white/10'
+                  }`}
+                >
                   <Navigation className="h-4 w-4" />
                 </div>
                 <div className="min-w-0">
@@ -1467,7 +1517,11 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                 <button
                   type="button"
                   onClick={() => setMapStyle((s) => (s === 'dark' ? 'satellite' : 'dark'))}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20 transition cursor-pointer"
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold text-white transition cursor-pointer ${
+                    theme === 'classic'
+                      ? 'border-white/10 bg-[#1f2124] hover:bg-[#2a2d31]'
+                      : 'border-white/15 bg-white/10 hover:bg-white/20'
+                  }`}
                 >
                   <Layers className="h-3.5 w-3.5" />
                   <span>{mapStyle === 'dark' ? 'Dark Mode' : 'Satellite'}</span>
@@ -1476,7 +1530,11 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                   href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(mapQuery)}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-white px-3 py-1.5 text-xs font-bold text-black hover:bg-zinc-200 transition"
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                    theme === 'classic'
+                      ? 'bg-[#1a73e8] text-white hover:bg-[#1967d2]'
+                      : 'bg-white text-black hover:bg-zinc-200'
+                  }`}
                 >
                   <span>Start GPS</span>
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -1484,14 +1542,18 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                 <button
                   type="button"
                   onClick={() => setMapFullscreen(false)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white hover:bg-white/20 transition cursor-pointer"
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold text-white transition cursor-pointer ${
+                    theme === 'classic'
+                      ? 'border-white/10 bg-[#1f2124] hover:bg-[#2a2d31]'
+                      : 'border-white/15 bg-white/10 hover:bg-white/20'
+                  }`}
                 >
                   <X className="h-4 w-4" />
                   <span>Close</span>
                 </button>
               </div>
             </div>
-            <div className="relative flex-1 overflow-hidden rounded-2xl border border-white/15 bg-zinc-950 shadow-2xl">
+            <div className="map-no-blur relative flex-1 overflow-hidden rounded-2xl border border-white/15 bg-[#171c26] shadow-2xl">
               <iframe
                 title="Google Maps Fullscreen"
                 src={`https://maps.google.com/maps?q=${encodeURIComponent(mapQuery)}&t=${mapStyle === 'satellite' ? 'k' : ''}&z=14&ie=UTF8&iwloc=&output=embed`}
@@ -1499,12 +1561,17 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                 className="h-full w-full border-0"
                 style={
                   mapStyle === 'dark'
-                    ? {
-                        filter:
-                          'invert(92%) hue-rotate(180deg) brightness(90%) contrast(96%) saturate(70%)',
-                      }
+                    ? theme === 'classic'
+                      ? {
+                          filter:
+                            'invert(91%) hue-rotate(192deg) brightness(91%) contrast(104%) saturate(112%)',
+                        }
+                      : {
+                          filter:
+                            'invert(92%) hue-rotate(180deg) brightness(90%) contrast(96%) saturate(70%)',
+                        }
                     : {
-                        filter: 'brightness(88%) contrast(106%) saturate(90%)',
+                        filter: 'brightness(90%) contrast(106%) saturate(95%)',
                       }
                 }
               />

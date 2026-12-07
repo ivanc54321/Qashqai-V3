@@ -172,6 +172,7 @@ export function App() {
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('overview');
   const [presetTrigger, setPresetTrigger] = useState<number>(1);
   const [menuCollapsed, setMenuCollapsed] = useState<boolean>(true);
+  const [navFullscreen, setNavFullscreen] = useState<boolean>(false);
   const [classicDrawerOpen, setClassicDrawerOpen] = useState<boolean>(false);
   const [classicNow, setClassicNow] = useState<Date>(() => new Date());
   const [theme, setTheme] = useState<DashboardTheme>(loadStoredTheme);
@@ -424,6 +425,7 @@ export function App() {
   const handleSelectTab = useCallback(
     (tab: TabKey) => {
       setActiveTab(tab);
+      if (tab !== 'navigation') setNavFullscreen(false);
       if (menuCollapsed) setMenuCollapsed(false);
       handleSelectCameraPreset(
         tab === 'camera' || tab === 'about' || tab === 'engine' ? 'overview' : tab
@@ -553,6 +555,8 @@ export function App() {
       }}
       theme={theme}
       onToggleTheme={handleToggleTheme}
+      isNavFullscreen={navFullscreen}
+      onToggleNavFullscreen={() => setNavFullscreen((f) => !f)}
     />
   );
 
@@ -864,11 +868,17 @@ export function App() {
             } ${
               activeTab === 'carInfo' || activeTab === 'engine'
                 ? 'top-9 inset-x-0 p-2 lg:p-3'
-                : layoutMode === 'vertical-mobile'
-                  ? 'inset-x-0 top-[38%] bottom-12 justify-stretch p-2'
-                  : layoutMode === 'horizontal-mobile'
-                    ? `top-9 bottom-11 ${activeTab === 'interior' ? 'left-0 w-[52%]' : 'right-0 w-[65%]'} justify-stretch p-2`
-                    : `top-9 bottom-14 ${activeTab === 'interior' ? 'left-0 w-[44%] max-w-[520px]' : 'right-0 w-[62%] max-w-[820px]'} justify-stretch p-3 lg:p-4`
+                : activeTab === 'navigation' && navFullscreen && !menuCollapsed
+                  ? layoutMode === 'vertical-mobile'
+                    ? 'inset-x-0 top-9 bottom-12 justify-stretch p-1.5'
+                    : layoutMode === 'horizontal-mobile'
+                      ? 'inset-x-0 top-9 bottom-11 justify-stretch p-1.5'
+                      : 'inset-x-0 top-9 bottom-14 justify-stretch p-2'
+                  : layoutMode === 'vertical-mobile'
+                    ? 'inset-x-0 top-[38%] bottom-12 justify-stretch p-2'
+                    : layoutMode === 'horizontal-mobile'
+                      ? `top-9 bottom-11 ${activeTab === 'interior' ? 'left-0 w-[52%]' : 'right-0 w-[65%]'} justify-stretch p-2`
+                      : `top-9 bottom-14 ${activeTab === 'interior' ? 'left-0 w-[44%] max-w-[520px]' : 'right-0 w-[62%] max-w-[820px]'} justify-stretch p-3 lg:p-4`
             }`}
           >
             <div
