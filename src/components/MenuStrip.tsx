@@ -56,6 +56,7 @@ import { FrostVisualizer } from './FrostVisualizer';
 import { LuminousBeatsVisualizer } from './LuminousBeatsVisualizer';
 import { PulseWaveVisualizer } from './PulseWaveVisualizer';
 import { AndroidAutoNavMap } from './AndroidAutoNavMap';
+import CollapsingRadioCards from './CollapsingRadioCards';
 import type { DetectedGesture } from '../utils/cabinVision';
 import {
   RADIO_STATIONS,
@@ -1994,60 +1995,15 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                   </button>
                 )}
 
-                {/* 1-Tap Glassy Station Presets */}
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-56 overflow-y-auto pr-0.5">
-                  {RADIO_STATIONS.map((station) => {
-                    const isSelected = activeStation.id === station.id;
-                    const isPlayingThis = isSelected && activeAudioSource === 'radio' && radioStatus === 'playing';
-                    const isLuxe = theme === 'obsidian-luxe';
-                    const isVolt = theme === 'volt';
-                    return (
-                      <button
-                        key={station.id}
-                        type="button"
-                        onClick={() => handleToggleStation(station)}
-                        className={`radio-glass-card flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2 text-left text-xs cursor-pointer ${
-                          isPlayingThis ? 'radio-glass-card-active' : ''
-                        } ${
-                          isSelected
-                            ? isLuxe
-                              ? 'border-[#d4b483]/45 bg-[#d4b483]/14 text-[#f0d9b5] font-semibold'
-                              : isVolt
-                                ? 'border-[#e8f500]/50 bg-[#e8f500]/14 text-[#e8f500] font-semibold'
-                                : 'border-white/35 bg-white/16 text-white font-semibold'
-                            : isLuxe
-                              ? 'border-white/[0.06] bg-white/[0.03] text-zinc-200 hover:bg-white/[0.07]'
-                              : isVolt
-                                ? 'border-white/10 bg-[#141417] text-zinc-200 hover:border-[#e8f500]/30 hover:bg-[#1a1a1f]'
-                                : 'border-white/12 bg-white/[0.05] text-zinc-200 hover:bg-white/10'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 min-w-0">
-                          <div
-                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[8px] font-black leading-none text-center whitespace-pre-line shadow-sm ${
-                              isLuxe
-                                ? 'bg-gradient-to-br from-[#282219] via-[#15120e] to-[#0a0908] text-[#e8cfa2] border border-[#d4b483]/25'
-                                : isVolt
-                                  ? 'bg-gradient-to-br from-[#232414] via-[#141417] to-[#0b0b0d] text-[#e8f500] border border-[#e8f500]/30'
-                                  : `bg-gradient-to-br ${station.gradient} text-white`
-                            }`}
-                          >
-                            {station.shortName}
-                          </div>
-                          <div className="min-w-0">
-                            <div className="truncate text-[11px] font-semibold leading-tight">{station.name}</div>
-                            <div className="truncate text-[9px] text-zinc-400 leading-tight mt-0.5">
-                              {station.subtitle}
-                            </div>
-                          </div>
-                        </div>
-                        {isPlayingThis && (
-                          <span className="h-2 w-2 shrink-0 rounded-full bg-red-500 animate-pulse" />
-                        )}
-                      </button>
-                    );
-                  })}
-                </div>
+                {/* Collapsing Cards Accordion Station Presets */}
+                <CollapsingRadioCards
+                  stations={RADIO_STATIONS}
+                  activeStationId={activeStation.id}
+                  isPlaying={activeAudioSource === 'radio' && radioStatus === 'playing'}
+                  isLoading={activeAudioSource === 'radio' && radioStatus === 'loading'}
+                  theme={theme}
+                  onToggleStation={handleToggleStation}
+                />
               </div>
             )}
 
