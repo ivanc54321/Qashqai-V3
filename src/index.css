@@ -62,6 +62,51 @@
   --accent-volt: #e8f500;
 }
 
+[data-theme="vivid"] {
+  --bg-canvas: #1c1c1e;
+  --surface-card: #1d1d20;
+  --surface-card-elevated: #252529;
+  --border-subtle: rgba(255, 255, 255, 0.1);
+  --accent-gold: #38bdf8;
+  --accent-gold-soft: rgba(56, 189, 248, 0.18);
+  --accent-bronze: #0284c7;
+  --text-primary: #ffffff;
+  --text-muted: #a1a1aa;
+}
+
+.vivid-drive-card {
+  background: linear-gradient(180deg, #094a86 0%, #1d649d 28%, #5e89ab 54%, #9ea5ad 74%, #c4afa1 92%, #b59f91 100%);
+}
+
+.vivid-drive-card-grey {
+  background: linear-gradient(180deg, #18181b 0%, #27272a 28%, #52525b 56%, #71717a 76%, #a1a1aa 94%, #71717a 100%);
+}
+
+.vivid-media-card {
+  background: linear-gradient(180deg, #27042a 0%, #5b0f4e 24%, #8d2966 48%, #c07480 72%, #592640 90%, #1c0b19 100%);
+}
+
+.vivid-media-card-grey {
+  background: linear-gradient(180deg, #09090b 0%, #18181b 26%, #27272a 50%, #3f3f46 74%, #18181b 92%, #09090b 100%);
+}
+
+[data-vivid-greyscale="true"] [data-theme="vivid"] .vivid-car-stage {
+  filter: grayscale(1);
+}
+
+@keyframes vivid-vinyl-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.vivid-vinyl-spin {
+  animation: vivid-vinyl-spin 18s linear infinite;
+}
+
 .volt-card {
   background: linear-gradient(180deg, rgba(30, 30, 34, 0.92) 0%, rgba(18, 18, 21, 0.96) 100%);
   border: 1px solid rgba(255, 255, 255, 0.08);

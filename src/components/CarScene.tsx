@@ -553,6 +553,14 @@ export const CarScene: React.FC<CarSceneProps> = ({
         autoRotate: presetKey === 'overview' || presetKey === 'media',
       };
     }
+    if (themeRef.current === 'vivid' && menuCollapsedRef.current) {
+      return {
+        position: [0, 3.15, -6.1],
+        target: [0, 0.55, 0.5],
+        autoRotate: false,
+        label: 'Vivid Drive',
+      };
+    }
     if (
       themeRef.current === 'obsidian-luxe' &&
       presetKey === 'overview' &&
@@ -614,10 +622,14 @@ export const CarScene: React.FC<CarSceneProps> = ({
     }
     if (floorMatRef.current) {
       const nextTex = isLuxe ? warmFloorTexRef.current : coolFloorTexRef.current;
+      floorMatRef.current.visible = theme !== 'vivid';
       if (nextTex) {
         floorMatRef.current.map = nextTex;
         floorMatRef.current.needsUpdate = true;
       }
+    }
+    if (theme === 'vivid' && menuCollapsedRef.current) {
+      triggerGlideToPreset(presetRef.current);
     }
     if (laneMatRef.current) {
       const nextLane = isLuxe ? warmLaneTexRef.current : coolLaneTexRef.current;
@@ -804,6 +816,7 @@ export const CarScene: React.FC<CarSceneProps> = ({
       map: themeRef.current === 'obsidian-luxe' ? warmFloorTex : coolFloorTex,
       transparent: true,
       depthWrite: false,
+      visible: themeRef.current !== 'vivid',
     });
     floorMatRef.current = floorMat;
     const floorPool = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 9.6), floorMat);

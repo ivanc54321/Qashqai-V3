@@ -787,6 +787,7 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
                   { id: 'classic', label: 'Classic' },
                   { id: 'agama', label: 'AGAMA' },
                   { id: 'volt', label: 'Volt' },
+                  { id: 'vivid', label: 'Vivid' },
                 ] as const
               ).map(({ id, label }) => {
                 const isSelected = theme === id;

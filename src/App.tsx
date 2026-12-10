@@ -36,6 +36,7 @@ import { MenuStrip, type TabKey, type MediaMode } from './components/MenuStrip';
 import { ObsidianLuxeCockpit } from './components/ObsidianLuxeCockpit';
 import { AgamaCockpit, type AgamaHubMode } from './components/AgamaCockpit';
 import { VoltMobileCockpit } from './components/VoltMobileCockpit';
+import { VividCockpit } from './components/VividCockpit';
 import { VoiceAssistantOverlay } from './components/VoiceAssistantOverlay';
 import { loadStoredTheme, THEME_STORAGE_KEY, type DashboardTheme } from './types/theme';
 import { MobileLandingOverlay } from './components/MobileLandingOverlay';
@@ -199,7 +200,9 @@ export function App() {
           ? 'agama'
           : t === 'agama'
             ? 'volt'
-            : 'obsidian-luxe'
+            : t === 'volt'
+              ? 'vivid'
+              : 'obsidian-luxe'
     );
   }, []);
 
@@ -496,6 +499,7 @@ export function App() {
   const isLuxe = theme === 'obsidian-luxe';
   const isAgama = theme === 'agama';
   const isVolt = theme === 'volt';
+  const isVivid = theme === 'vivid';
 
   const menuStripNode = (
     <MenuStrip
@@ -577,23 +581,29 @@ export function App() {
 
       {/* Full-Bleed 3D Car Stage */}
       <main
-        className={`relative z-10 h-full w-full ${
-          showMobileLanding
-            ? 'pb-0'
-            : isLuxe
-              ? 'pb-24'
-              : layoutMode === 'horizontal-mobile'
-                ? 'pb-11'
-                : layoutMode === 'vertical-mobile'
-                  ? 'pb-12'
-                  : 'pb-14'
+        className={`${
+          isVivid && !showMobileLanding && menuCollapsed && layoutMode !== 'vertical-mobile'
+            ? 'pointer-events-none relative z-30 h-full w-full pb-0'
+            : `relative z-10 h-full w-full ${
+                showMobileLanding
+                  ? 'pb-0'
+                  : isLuxe
+                    ? 'pb-24'
+                    : layoutMode === 'horizontal-mobile'
+                      ? 'pb-11'
+                      : layoutMode === 'vertical-mobile'
+                        ? 'pb-12'
+                        : 'pb-14'
+              }`
         }`}
       >
         <section
           className={`absolute z-10 transition-all duration-300 ${
-            isLuxe && !showMobileLanding && menuCollapsed && layoutMode !== 'vertical-mobile'
-              ? 'top-9 bottom-4 left-[34%] right-3 sm:left-[58%] sm:right-5'
-              : 'inset-0'
+            isVivid && !showMobileLanding && menuCollapsed && layoutMode !== 'vertical-mobile'
+              ? 'vivid-car-stage pointer-events-auto top-[39%] bottom-[132px] left-[33.8%] right-[33.8%]'
+              : isLuxe && !showMobileLanding && menuCollapsed && layoutMode !== 'vertical-mobile'
+                ? 'top-9 bottom-4 left-[34%] right-3 sm:left-[58%] sm:right-5'
+                : 'inset-0'
           }`}
         >
           <CarScene
@@ -686,7 +696,9 @@ export function App() {
         {/* Driving HUD Overlay (Speed Camera Radar & Reverse Assist) */}
         <section
           className={`pointer-events-none absolute top-9 left-0 z-20 flex flex-col items-center transition-all duration-300 ${
-            showMobileLanding || isAgama || isVolt || (isLuxe && gear !== 'R') ? 'hidden' : ''
+            showMobileLanding || isAgama || isVolt || ((isLuxe || isVivid) && gear !== 'R')
+              ? 'hidden'
+              : ''
           } ${
             layoutMode === 'vertical-mobile'
               ? 'w-full pt-2 px-3'
@@ -789,7 +801,7 @@ export function App() {
         </section>
 
         {/* Classic Thin Full-Width Top Status Bar (Obsidian-style, transparent, no duplicate nav tabs) */}
-        {!isLuxe && !isAgama && !isVolt && !showMobileLanding && (
+        {!isLuxe && !isAgama && !isVolt && !isVivid && !showMobileLanding && (
           <header className="fixed top-0 inset-x-0 z-30 flex h-9 items-center justify-between px-3 sm:px-5 text-xs text-zinc-200">
             <div className="flex items-center gap-2.5 min-w-0">
               <span className="font-semibold tabular-nums text-white whitespace-nowrap">
@@ -856,8 +868,8 @@ export function App() {
           </header>
         )}
 
-        {/* Infotainment Panel (Classic Split-screen; Luxe/AGAMA/Volt host menuStripNode directly) */}
-        {(isLuxe || isAgama || isVolt) && !showMobileLanding ? null : (
+        {/* Infotainment Panel (Classic Split-screen; Luxe/AGAMA/Volt/Vivid host menuStripNode directly) */}
+        {(isLuxe || isAgama || isVolt || isVivid) && !showMobileLanding ? null : (
           <section
             className={`absolute z-20 flex flex-col origin-bottom transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
               showMobileLanding ? 'hidden' : ''
@@ -1000,8 +1012,51 @@ export function App() {
         </VoltMobileCockpit>
       )}
 
+      {/* Vivid 3-Column Split-Screen Cockpit */}
+      {isVivid && !showMobileLanding && (
+        <VividCockpit
+          activeTab={activeTab}
+          onSelectTab={handleSelectTab}
+          menuCollapsed={menuCollapsed}
+          onReturnToHome={() => {
+            setActiveTab('overview');
+            setMenuCollapsed(true);
+            setCameraPreset('navigation');
+            setPresetTrigger((n) => n + 1);
+          }}
+          displayedSpeed={displayedSpeed}
+          speedLimit={activeCameraLimit}
+          isOverSpeed={isOverSpeed}
+          hotspotState={hotspotState}
+          onToggleHotspot={handleToggleHotspot}
+          nightDim={nightDim}
+          onToggleNightDim={() => setNightDim((d) => !d)}
+          driverTemp={driverTemp}
+          onChangeDriverTemp={setDriverTemp}
+          passengerTemp={passengerTemp}
+          onChangePassengerTemp={setPassengerTemp}
+          volume={volume}
+          onChangeVolume={setVolume}
+          nowPlayingLabel={nowPlayingLabel}
+          isAudioPlaying={isAudioPlaying}
+          radioLive={radioLive}
+          onTogglePlay={() => toggleMiniPlayRef.current?.()}
+          onSkipMedia={(dir) => {
+            skipMediaRef.current?.(dir);
+          }}
+          assistantOpen={assistantOpen}
+          onToggleAssistant={() => setAssistantOpen((o) => !o)}
+          theme={theme}
+          onSelectTheme={setTheme}
+          onToggleTheme={handleToggleTheme}
+          layoutMode={layoutMode}
+        >
+          {menuStripNode}
+        </VividCockpit>
+      )}
+
       {/* Gemini AI Minimalist Bottom Text Overlay (Classic only) */}
-      {!isLuxe && !isAgama && !isVolt && geminiPrompt && !showMobileLanding && !assistantOpen && (
+      {!isLuxe && !isAgama && !isVolt && !isVivid && geminiPrompt && !showMobileLanding && !assistantOpen && (
         <div
           className={`fixed left-3 sm:left-4 z-35 flex items-center gap-2 rounded-full border border-white/10 bg-black/55 px-3 py-1.5 backdrop-blur-md shadow-lg ${
             activeTab === 'media'
@@ -1175,7 +1230,7 @@ export function App() {
       )}
 
       {/* Classic Slide-Up Burger Drawer (Lights, Doors, Trunk, Heated Seats, Interior, Engine, Mini Player & Volume) */}
-      {!isLuxe && !isAgama && !isVolt && !showMobileLanding && (
+      {!isLuxe && !isAgama && !isVolt && !isVivid && !showMobileLanding && (
         <div
           className={`fixed inset-x-0 z-30 overflow-hidden transition-all duration-300 ease-out ${
             layoutMode === 'horizontal-mobile'
@@ -1332,7 +1387,7 @@ export function App() {
       {/* Clean Obsidian-Style Bottom Dock Bar (Classic Theme) */}
       <footer
         className={`fixed inset-x-0 bottom-0 z-30 flex items-center justify-between border-t border-white/10 bg-black/85 backdrop-blur-xl text-zinc-200 ${
-          showMobileLanding || isLuxe || isAgama || isVolt ? 'hidden' : ''
+          showMobileLanding || isLuxe || isAgama || isVolt || isVivid ? 'hidden' : ''
         } ${
           layoutMode === 'horizontal-mobile'
             ? 'h-11 px-3'

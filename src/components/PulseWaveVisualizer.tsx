@@ -36,6 +36,21 @@ interface ThemePalette {
 
 function getThemePalette(theme: DashboardTheme): ThemePalette {
   switch (theme) {
+    case 'vivid':
+      return {
+        backdrop: ['#2b0d2c', '#1c0b1e', '#110713'],
+        radialGlow: 'rgba(232, 121, 249, 0.18)',
+        topWave: ['rgba(236, 72, 153, 0.88)', 'rgba(190, 24, 93, 0.84)'],
+        topContour: ['rgba(253, 242, 248, 0.92)', 'rgba(244, 114, 182, 0.55)'],
+        midWave: ['rgba(56, 189, 248, 0.88)', 'rgba(14, 165, 233, 0.9)'],
+        midContour: ['rgba(240, 249, 255, 0.9)', 'rgba(125, 211, 252, 0.5)'],
+        bottomWave: ['rgba(17, 7, 19, 0.96)', 'rgba(8, 4, 10, 0.99)'],
+        bottomEdge: 'rgba(8, 4, 10, 0.96)',
+        accent: '#f472b6',
+        emblemFill: '#ffffff',
+        boltCutout: '#110713',
+        containerClass: 'border-[#f472b6]/25 bg-[#110713]',
+      };
     case 'volt':
       return {
         backdrop: ['#232429', '#18191d', '#111216'],
