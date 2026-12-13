@@ -68,6 +68,10 @@ export interface ObsidianLuxeCockpitProps {
   layoutMode: LayoutMode;
   volume: number;
   onChangeVolume: (next: number) => void;
+  theatreMode?: boolean;
+  theatreMediaMode?: 'radio' | 'spotify';
+  onSelectTheatreMediaMode?: (mode: 'radio' | 'spotify') => void;
+  onExitTheatre?: () => void;
   children?: React.ReactNode;
 }
 
@@ -100,6 +104,10 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
   layoutMode,
   volume,
   onChangeVolume,
+  theatreMode = false,
+  theatreMediaMode = 'radio',
+  onSelectTheatreMediaMode,
+  onExitTheatre,
   children,
 }) => {
   const [now, setNow] = useState(() => new Date());
@@ -482,59 +490,65 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
           aria-hidden={isBentoHome}
           className={`${!isBentoHome || isMinimizing ? 'flex flex-1 min-h-0 flex-col' : 'hidden'}`}
         >
-            {isVerticalMobile && (
-              <div className="pointer-events-none h-[38%] shrink-0" aria-hidden="true" />
-            )}
-            <div
-              className={`pointer-events-auto relative flex-1 min-h-0 overflow-hidden rounded-2xl obsidian-card-gold p-2.5 flex flex-col gap-2 origin-bottom transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
-                isMinimizing
-                  ? 'translate-y-[85%] scale-75 opacity-0 pointer-events-none'
-                  : 'panel-enter-from-dock translate-y-0 scale-100 opacity-100'
-              } ${
-                isVerticalMobile
-                  ? 'w-full'
-                  : activeTab === 'carInfo' || activeTab === 'engine'
+          {theatreMode && isMediaPageOpen ? (
+            <div className="pointer-events-none flex-1 min-h-0">{children}</div>
+          ) : (
+            <>
+              {isVerticalMobile && (
+                <div className="pointer-events-none h-[38%] shrink-0" aria-hidden="true" />
+              )}
+              <div
+                className={`pointer-events-auto relative flex-1 min-h-0 overflow-hidden rounded-2xl obsidian-card-gold p-2.5 flex flex-col gap-2 origin-bottom transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  isMinimizing
+                    ? 'translate-y-[85%] scale-75 opacity-0 pointer-events-none'
+                    : 'panel-enter-from-dock translate-y-0 scale-100 opacity-100'
+                } ${
+                  isVerticalMobile
                     ? 'w-full'
-                    : activeTab === 'interior'
-                      ? 'mr-auto w-full sm:w-[44%] max-w-[520px]'
-                      : 'ml-auto w-full sm:w-[60%] max-w-[820px]'
-              }`}
-            >
-              <div className="flex items-center justify-between border-b border-white/[0.06] pb-1.5">
-                <div className="flex items-center gap-2">
-                  <span className="h-1.5 w-1.5 rounded-full bg-[#d4b483]" />
-                  <span className="text-xs font-medium tracking-wide text-[#f0d9b5] uppercase">
-                    {activeTab === 'carInfo'
-                      ? 'Car Information'
-                      : activeTab === 'camera'
-                        ? '360° Cabin View'
-                        : activeTab}
-                  </span>
+                    : activeTab === 'carInfo' || activeTab === 'engine'
+                      ? 'w-full'
+                      : activeTab === 'interior'
+                        ? 'mr-auto w-full sm:w-[44%] max-w-[520px]'
+                        : 'ml-auto w-full sm:w-[60%] max-w-[820px]'
+                }`}
+              >
+                <div className="flex items-center justify-between border-b border-white/[0.06] pb-1.5">
+                  <div className="flex items-center gap-2">
+                    <span className="h-1.5 w-1.5 rounded-full bg-[#d4b483]" />
+                    <span className="text-xs font-medium tracking-wide text-[#f0d9b5] uppercase">
+                      {activeTab === 'carInfo'
+                        ? 'Car Information'
+                        : activeTab === 'camera'
+                          ? '360° Cabin View'
+                          : activeTab}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={handleMinimizeToDock}
+                      className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/[0.05] text-[#b5afa5] hover:bg-white/10 hover:text-white transition cursor-pointer"
+                      title="Minimize to Bottom Dock"
+                      aria-label="Minimize panel to bottom dock"
+                    >
+                      <PanelBottomClose className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleMinimizeToDock}
+                      className="btn-shine rounded-lg bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-[#e5dfd3] hover:bg-white/10 transition cursor-pointer"
+                    >
+                      ← Cockpit
+                    </button>
+                  </div>
                 </div>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={handleMinimizeToDock}
-                    className="flex h-7 w-7 items-center justify-center rounded-lg bg-white/[0.05] text-[#b5afa5] hover:bg-white/10 hover:text-white transition cursor-pointer"
-                    title="Minimize to Bottom Dock"
-                    aria-label="Minimize panel to bottom dock"
-                  >
-                    <PanelBottomClose className="h-3.5 w-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleMinimizeToDock}
-                    className="btn-shine rounded-lg bg-white/[0.05] px-2.5 py-1 text-[11px] font-medium text-[#e5dfd3] hover:bg-white/10 transition cursor-pointer"
-                  >
-                    ← Cockpit
-                  </button>
+                <div className="obsidian-menustrip-scope flex-1 min-h-0 overflow-y-auto">
+                  {children}
                 </div>
               </div>
-              <div className="obsidian-menustrip-scope flex-1 min-h-0 overflow-y-auto">
-                {children}
-              </div>
-            </div>
-          </div>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Bottom Stack: Toggleable Media Bar + Slide-Up Controls Drawer + Minimal Metallic Climate Dock */}
@@ -847,80 +861,175 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
             </div>
           )}
 
-          {/* 4 Brushed-Metallic Icons + 3-Line Burger Menu Button */}
-          <div className="flex items-center justify-center gap-4 sm:gap-8 min-w-0">
-            <button
-              type="button"
-              onClick={onReturnToBentoHome}
-              className="flex h-12 w-12 sm:h-8 sm:w-8 items-center justify-center rounded-xl transition active:scale-95 cursor-pointer"
-              title="Cockpit Home"
-              aria-label="Cockpit Home"
-            >
-              <span className="scale-125 sm:scale-100">
-                <MetallicHomeIcon active={isBentoHome && !showMediaPlayer} />
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectTab('navigation')}
-              className="flex h-12 w-12 sm:h-8 sm:w-8 items-center justify-center rounded-xl transition active:scale-95 cursor-pointer"
-              title="Navigation"
-              aria-label="Navigation"
-            >
-              <span className="scale-125 sm:scale-100">
-                <MetallicNavIcon active={!isBentoHome && activeTab === 'navigation'} />
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                if (isMediaPageOpen) {
-                  onReturnToBentoHome();
-                } else if (isVerticalMobile) {
-                  onSelectTab('media');
-                } else {
-                  setShowMediaPlayer((v) => !v);
-                }
-              }}
-              className="flex h-12 w-12 sm:h-8 sm:w-8 items-center justify-center rounded-xl transition active:scale-95 cursor-pointer"
-              title={isVerticalMobile ? 'Media' : 'Toggle Music Player'}
-              aria-label="Media Player"
-            >
-              <span className="scale-125 sm:scale-100">
-                <MetallicMusicIcon
-                  active={
-                    isVerticalMobile
-                      ? !isBentoHome && activeTab === 'media'
-                      : showMediaPlayer || (!isBentoHome && activeTab === 'media')
+          {/* Center Dock: Pill-free Theatre Control Strip when in Theatre Mode, else 4 Brushed-Metallic Icons + Menu */}
+          {theatreMode && isMediaPageOpen ? (
+            <div className="flex items-center justify-center gap-4 sm:gap-7 min-w-0">
+              <button
+                type="button"
+                onClick={onReturnToBentoHome}
+                className="flex items-center gap-1.5 bg-transparent border-0 px-1 py-1 text-[11px] font-medium text-[#b5afa5] hover:text-white transition cursor-pointer"
+                title="Return to Cockpit"
+              >
+                <span className="scale-75 -mx-1">
+                  <MetallicHomeIcon active={false} />
+                </span>
+                <span>Cockpit</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onToggleAssistant}
+                className={`flex items-center gap-1.5 bg-transparent border-0 px-1 py-1 text-[11px] font-medium transition cursor-pointer ${
+                  assistantOpen ? 'text-[#f0d9b5]' : 'text-[#b5afa5] hover:text-white'
+                }`}
+                title="AI Voice Assistant"
+              >
+                <Mic className="h-3.5 w-3.5 text-[#d4b483]" />
+                <span>AI</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onExitTheatre?.()}
+                className="flex items-center gap-1.5 bg-transparent border-0 px-1 py-1 text-[11px] font-medium text-[#b5afa5] hover:text-white transition cursor-pointer"
+                title="Media Drawer"
+              >
+                <Disc3 className="h-3.5 w-3.5 text-[#d4b483]" />
+                <span>Media</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSelectTheatreMediaMode?.('radio')}
+                className={`relative flex items-center gap-1.5 bg-transparent border-0 px-1 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                  theatreMediaMode === 'radio'
+                    ? 'text-[#f5dfb8]'
+                    : 'text-[#9a958d] hover:text-white'
+                }`}
+                title="Radio"
+              >
+                <Radio className="h-3.5 w-3.5 text-[#d4b483]" />
+                <span>Radio</span>
+                {theatreMediaMode === 'radio' && (
+                  <span className="absolute -bottom-0.5 inset-x-1 h-[2px] rounded-full bg-[#e6c28b]" />
+                )}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onSelectTheatreMediaMode?.('spotify')}
+                className={`relative flex items-center gap-1.5 bg-transparent border-0 px-1 py-1 text-[11px] font-semibold transition cursor-pointer ${
+                  theatreMediaMode === 'spotify'
+                    ? 'text-[#1ed760]'
+                    : 'text-[#9a958d] hover:text-white'
+                }`}
+                title="Spotify"
+              >
+                <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 shrink-0" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10.5" fill="#1DB954" />
+                  <path
+                    d="M7.2 9.8c3.2-.9 6.8-.6 9.6.9"
+                    fill="none"
+                    stroke="#000"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M8.1 12.6c2.6-.7 5.5-.4 7.8.7"
+                    fill="none"
+                    stroke="#000"
+                    strokeWidth="1.5"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M9 15.3c2-.5 4.2-.3 6 .6"
+                    fill="none"
+                    stroke="#000"
+                    strokeWidth="1.3"
+                    strokeLinecap="round"
+                  />
+                </svg>
+                <span>Spotify</span>
+                {theatreMediaMode === 'spotify' && (
+                  <span className="absolute -bottom-0.5 inset-x-1 h-[2px] rounded-full bg-[#1DB954]" />
+                )}
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center justify-center gap-4 sm:gap-8 min-w-0">
+              <button
+                type="button"
+                onClick={onReturnToBentoHome}
+                className="flex h-12 w-12 sm:h-8 sm:w-8 items-center justify-center rounded-xl transition active:scale-95 cursor-pointer"
+                title="Cockpit Home"
+                aria-label="Cockpit Home"
+              >
+                <span className="scale-125 sm:scale-100">
+                  <MetallicHomeIcon active={isBentoHome && !showMediaPlayer} />
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onSelectTab('navigation')}
+                className="flex h-12 w-12 sm:h-8 sm:w-8 items-center justify-center rounded-xl transition active:scale-95 cursor-pointer"
+                title="Navigation"
+                aria-label="Navigation"
+              >
+                <span className="scale-125 sm:scale-100">
+                  <MetallicNavIcon active={!isBentoHome && activeTab === 'navigation'} />
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (isMediaPageOpen) {
+                    onReturnToBentoHome();
+                  } else if (isVerticalMobile) {
+                    onSelectTab('media');
+                  } else {
+                    setShowMediaPlayer((v) => !v);
                   }
-                />
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onSelectTab('overview')}
-              className="flex h-12 w-12 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl transition active:scale-95 cursor-pointer"
-              title="Vehicle Overview"
-              aria-label="Vehicle Overview"
-            >
-              <span className="scale-125 sm:scale-100">
-                <MetallicCarIcon active={!isBentoHome && activeTab === 'overview'} />
-              </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setBottomDrawerOpen((o) => !o)}
-              className={`flex h-11 w-11 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full transition active:scale-95 cursor-pointer ${
-                bottomDrawerOpen
-                  ? 'bg-[#d4b483]/20 text-[#f0d9b5]'
-                  : 'bg-white/[0.06] text-[#9a958d] hover:text-white'
-              }`}
-              title={bottomDrawerOpen ? 'Close Bottom Menu' : 'Open Bottom Menu'}
-              aria-label={bottomDrawerOpen ? 'Close Bottom Menu' : 'Open Bottom Menu'}
-            >
-              <Menu className="h-5 w-5 sm:h-4 sm:w-4" />
-            </button>
-          </div>
+                }}
+                className="flex h-12 w-12 sm:h-8 sm:w-8 items-center justify-center rounded-xl transition active:scale-95 cursor-pointer"
+                title={isVerticalMobile ? 'Media' : 'Toggle Music Player'}
+                aria-label="Media Player"
+              >
+                <span className="scale-125 sm:scale-100">
+                  <MetallicMusicIcon
+                    active={
+                      isVerticalMobile
+                        ? !isBentoHome && activeTab === 'media'
+                        : showMediaPlayer || (!isBentoHome && activeTab === 'media')
+                    }
+                  />
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onSelectTab('overview')}
+                className="flex h-12 w-12 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-xl transition active:scale-95 cursor-pointer"
+                title="Vehicle Overview"
+                aria-label="Vehicle Overview"
+              >
+                <span className="scale-125 sm:scale-100">
+                  <MetallicCarIcon active={!isBentoHome && activeTab === 'overview'} />
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setBottomDrawerOpen((o) => !o)}
+                className={`flex h-11 w-11 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full transition active:scale-95 cursor-pointer ${
+                  bottomDrawerOpen
+                    ? 'bg-[#d4b483]/20 text-[#f0d9b5]'
+                    : 'bg-white/[0.06] text-[#9a958d] hover:text-white'
+                }`}
+                title={bottomDrawerOpen ? 'Close Bottom Menu' : 'Open Bottom Menu'}
+                aria-label={bottomDrawerOpen ? 'Close Bottom Menu' : 'Open Bottom Menu'}
+              >
+                <Menu className="h-5 w-5 sm:h-4 sm:w-4" />
+              </button>
+            </div>
+          )}
 
           {/* Passenger Climate (hidden on vertical-mobile) */}
           {layoutMode !== 'vertical-mobile' && (

@@ -32,6 +32,10 @@ import {
   PanelRightOpen,
 } from 'lucide-react';
 import { CarScene, type CarHotspotState, type CameraPreset, type LayoutMode } from './components/CarScene';
+import {
+  DEFAULT_THEATRE_VISUAL_CONFIG,
+  type TheatreVisualConfig,
+} from './components/TheatreVisualizer3D';
 import { MenuStrip, type TabKey, type MediaMode } from './components/MenuStrip';
 import { ObsidianLuxeCockpit } from './components/ObsidianLuxeCockpit';
 import { AgamaCockpit, type AgamaHubMode } from './components/AgamaCockpit';
@@ -245,6 +249,20 @@ export function App() {
   const [radioLive, setRadioLive] = useState<boolean>(false);
   const [nowPlayingLabel, setNowPlayingLabel] = useState<string>('BBC Radio 1Xtra');
   const [isAudioPlaying, setIsAudioPlaying] = useState<boolean>(false);
+  const [mediaTheatreMode, setMediaTheatreMode] = useState<boolean>(false);
+  const [theatreMediaMode, setTheatreMediaMode] = useState<'radio' | 'spotify'>('radio');
+  const [theatreResetCamTrigger, setTheatreResetCamTrigger] = useState<number>(0);
+  const [theatreVisualConfig, setTheatreVisualConfig] = useState<TheatreVisualConfig>(() => {
+    try {
+      const raw = localStorage.getItem('qashqai_theatre_visual_v1');
+      if (raw) {
+        return { ...DEFAULT_THEATRE_VISUAL_CONFIG, ...(JSON.parse(raw) as Partial<TheatreVisualConfig>) };
+      }
+    } catch {
+      // Ignore storage errors
+    }
+    return DEFAULT_THEATRE_VISUAL_CONFIG;
+  });
   const toggleMiniPlayRef = useRef<(() => void) | null>(null);
   const jumpToParkedRef = useRef<((coords: string) => void) | null>(null);
   const playStationRef = useRef<((stationId: string) => void) | null>(null);
@@ -429,6 +447,7 @@ export function App() {
     (tab: TabKey) => {
       setActiveTab(tab);
       if (tab !== 'navigation') setNavFullscreen(false);
+      if (tab !== 'media') setMediaTheatreMode(false);
       if (menuCollapsed) setMenuCollapsed(false);
       handleSelectCameraPreset(
         tab === 'camera' || tab === 'about' || tab === 'engine' ? 'overview' : tab
@@ -561,8 +580,32 @@ export function App() {
       onToggleTheme={handleToggleTheme}
       isNavFullscreen={navFullscreen}
       onToggleNavFullscreen={() => setNavFullscreen((f) => !f)}
+      theatreMode={isLuxe && mediaTheatreMode && activeTab === 'media'}
+      onToggleTheatreMode={() => {
+        setMediaTheatreMode((prev) => {
+          const next = !prev;
+          handleSelectCameraPreset(next ? 'theatre' : 'media');
+          return next;
+        });
+      }}
+      theatreVisualConfig={theatreVisualConfig}
+      onChangeTheatreVisualConfig={(next) => {
+        setTheatreVisualConfig(next);
+        try {
+          localStorage.setItem('qashqai_theatre_visual_v1', JSON.stringify(next));
+        } catch {
+          // Ignore storage quota errors
+        }
+      }}
+      onResetTheatreCamera={() => setTheatreResetCamTrigger((n) => n + 1)}
+      onMediaModeChange={(mode) => {
+        setTheatreMediaMode(mode === 'spotify' ? 'spotify' : 'radio');
+      }}
     />
   );
+
+  const isMediaTheatreActive =
+    isLuxe && mediaTheatreMode && activeTab === 'media' && !menuCollapsed && !showMobileLanding;
 
   return (
     <div
@@ -609,13 +652,21 @@ export function App() {
           <CarScene
             hotspotState={hotspotState}
             onToggleHotspot={handleToggleHotspot}
-            cameraPreset={showMobileLanding ? 'landing' : cameraPreset}
+            cameraPreset={
+              isMediaTheatreActive ? 'theatre' : showMobileLanding ? 'landing' : cameraPreset
+            }
             presetTrigger={presetTrigger}
             menuCollapsed={menuCollapsed}
             showLaneLines={showLaneLines && !showMobileLanding && !(isLuxe && menuCollapsed)}
             layoutMode={layoutMode}
-            cinematicMusicMode={activeTab === 'media' && isAudioPlaying && !showMobileLanding}
+            cinematicMusicMode={
+              activeTab === 'media' && isAudioPlaying && !showMobileLanding && !isMediaTheatreActive
+            }
             theme={theme}
+            theatreMode={isMediaTheatreActive}
+            theatreAudioPlaying={isAudioPlaying}
+            theatreVisualConfig={theatreVisualConfig}
+            theatreResetCamTrigger={theatreResetCamTrigger}
           />
           {activeTab === 'interior' && !showMobileLanding && (
             <div className="pointer-events-none absolute inset-0 z-10 bg-black">
@@ -915,6 +966,7 @@ export function App() {
           onSelectTab={handleSelectTab}
           menuCollapsed={menuCollapsed}
           onReturnToBentoHome={() => {
+            setMediaTheatreMode(false);
             setActiveTab('overview');
             setMenuCollapsed(true);
             setCameraPreset('overview');
@@ -940,6 +992,16 @@ export function App() {
           layoutMode={layoutMode}
           volume={volume}
           onChangeVolume={setVolume}
+          theatreMode={isMediaTheatreActive}
+          theatreMediaMode={theatreMediaMode}
+          onSelectTheatreMediaMode={(mode) => {
+            setTheatreMediaMode(mode);
+            openMediaModeRef.current?.(mode);
+          }}
+          onExitTheatre={() => {
+            setMediaTheatreMode(false);
+            handleSelectCameraPreset('media');
+          }}
         >
           {menuStripNode}
         </ObsidianLuxeCockpit>

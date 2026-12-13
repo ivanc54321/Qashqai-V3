@@ -57,6 +57,8 @@ import { LuminousBeatsVisualizer } from './LuminousBeatsVisualizer';
 import { PulseWaveVisualizer } from './PulseWaveVisualizer';
 import { AndroidAutoNavMap } from './AndroidAutoNavMap';
 import CollapsingRadioCards from './CollapsingRadioCards';
+import { MediaTheatreOverlay } from './MediaTheatreOverlay';
+import { DEFAULT_THEATRE_VISUAL_CONFIG, type TheatreVisualConfig } from './TheatreVisualizer3D';
 import type { DetectedGesture } from '../utils/cabinVision';
 import {
   RADIO_STATIONS,
@@ -130,6 +132,12 @@ interface MenuStripProps {
   onToggleTheme?: () => void;
   isNavFullscreen?: boolean;
   onToggleNavFullscreen?: () => void;
+  theatreMode?: boolean;
+  onToggleTheatreMode?: () => void;
+  theatreVisualConfig?: TheatreVisualConfig;
+  onChangeTheatreVisualConfig?: (next: TheatreVisualConfig) => void;
+  onResetTheatreCamera?: () => void;
+  onMediaModeChange?: (mode: MediaMode) => void;
 }
 
 type ActiveAudioSource = 'none' | 'radio' | 'local-music';
@@ -188,9 +196,18 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
   onToggleTheme,
   isNavFullscreen = false,
   onToggleNavFullscreen,
+  theatreMode = false,
+  onToggleTheatreMode,
+  theatreVisualConfig = DEFAULT_THEATRE_VISUAL_CONFIG,
+  onChangeTheatreVisualConfig,
+  onResetTheatreCamera,
+  onMediaModeChange,
 }) => {
   const isCompact = layoutMode !== 'horizontal-tablet';
   const [mediaMode, setMediaMode] = useState<MediaMode>('radio');
+  useEffect(() => {
+    onMediaModeChange?.(mediaMode);
+  }, [mediaMode, onMediaModeChange]);
   const [showFrostVisualizer, setShowFrostVisualizer] = useState<boolean>(() => {
     try {
       return localStorage.getItem('qashqai_show_frost_visualizer') !== 'false';
@@ -558,7 +575,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
 
   const startStationStreamAt = useCallback(
     (station: RadioStation, initialIdx: number) => {
-      const tryStream = (idx: number, useCors = true) => {
+      const tryStream = (idx: number, mode: 'cors' | 'proxy' | 'nocors' = 'cors') => {
         const audio = audioRef.current;
         if (!audio) return;
         if (hlsRef.current) {
@@ -566,10 +583,14 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
           hlsRef.current = null;
         }
         streamIdxRef.current = idx;
-        const url = station.streams[idx];
+        const rawUrl = station.streams[idx];
+        const url =
+          mode === 'proxy'
+            ? `/api/radio-audio?url=${encodeURIComponent(rawUrl)}`
+            : rawUrl;
         audio.muted = false;
         audio.volume = volume / 100;
-        if (useCors) {
+        if (mode !== 'nocors') {
           audio.crossOrigin = 'anonymous';
         } else {
           audio.removeAttribute('crossorigin');
@@ -580,25 +601,33 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
 
         const fallbackOrError = () => {
           if (activeSourceRef.current !== 'radio') return;
-          if (useCors && !url.includes('.m3u8')) {
-            tryStream(idx, false);
+          if (
+            mode === 'cors' &&
+            !rawUrl.includes('.m3u8') &&
+            window.location.protocol.startsWith('http')
+          ) {
+            tryStream(idx, 'proxy');
+            return;
+          }
+          if (mode !== 'nocors' && !rawUrl.includes('.m3u8')) {
+            tryStream(idx, 'nocors');
             return;
           }
           if (idx + 1 < station.streams.length) {
-            tryStream(idx + 1, true);
+            tryStream(idx + 1, 'cors');
           } else {
             setRadioStatus('error');
           }
         };
 
         if (
-          url.includes('.m3u8') &&
+          rawUrl.includes('.m3u8') &&
           !audio.canPlayType('application/vnd.apple.mpegurl') &&
           Hls.isSupported()
         ) {
           const hls = new Hls({ enableWorker: true });
           hlsRef.current = hls;
-          hls.loadSource(url);
+          hls.loadSource(rawUrl);
           hls.attachMedia(audio);
           hls.on(Hls.Events.MANIFEST_PARSED, () => {
             audio.play().catch(fallbackOrError);
@@ -1649,7 +1678,35 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
         />
 
         {/* Tab 3: Media Hub (UK Radio • Spotify • YouTube • Persistent Local Music • Videos) */}
-        {activeTab === 'media' && (
+        {activeTab === 'media' && theatreMode && (
+          <MediaTheatreOverlay
+            mediaMode={mediaMode === 'spotify' ? 'spotify' : 'radio'}
+            stations={RADIO_STATIONS}
+            activeStation={activeStation}
+            activeLiveTrack={activeLiveTrack ?? undefined}
+            isPlaying={activeAudioSource === 'radio' && radioStatus === 'playing'}
+            isLoading={activeAudioSource === 'radio' && radioStatus === 'loading'}
+            isError={activeAudioSource === 'radio' && radioStatus === 'error'}
+            theme={theme}
+            isFavorite={likedStationIds.includes(activeStation.id)}
+            onToggleStation={handleToggleStation}
+            onToggleActivePlay={() => handleToggleStation(activeStation)}
+            onPrev={() => handleSkipMedia(-1)}
+            onNext={() => handleSkipMedia(1)}
+            onToggleFavorite={() => toggleFavoriteStation(activeStation.id)}
+            onStopRadio={() => {
+              if (activeSourceRef.current !== 'none') stopAudio();
+            }}
+            volume={volume}
+            onChangeVolume={onChangeVolume}
+            visualConfig={theatreVisualConfig}
+            onChangeVisualConfig={(next) => onChangeTheatreVisualConfig?.(next)}
+            onResetCamera={() => onResetTheatreCamera?.()}
+            onExitTheatre={() => onToggleTheatreMode?.()}
+          />
+        )}
+
+        {activeTab === 'media' && !theatreMode && (
           <div className="flex flex-col gap-3 rounded-3xl border border-white/10 bg-black/42 p-3.5 sm:p-4 backdrop-blur-xl shadow-2xl">
             <div className="flex items-center justify-between gap-1 rounded-xl border border-white/10 bg-white/[0.04] p-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
               {(
@@ -1728,6 +1785,18 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
                   </button>
                 );
               })}
+              {onToggleTheatreMode && (
+                <button
+                  type="button"
+                  onClick={onToggleTheatreMode}
+                  title="Open Full-Screen Theatre Mode"
+                  aria-label="Open Full-Screen Theatre Mode"
+                  className="btn-shine ml-auto flex shrink-0 items-center gap-1.5 rounded-lg border border-[#d4b483]/40 bg-[#d4b483]/15 px-2.5 py-1.5 text-[11px] font-semibold text-[#f5dfb8] hover:bg-[#d4b483]/25 transition cursor-pointer"
+                >
+                  <Maximize2 className="h-3.5 w-3.5 text-[#d4b483]" />
+                  <span>Theatre</span>
+                </button>
+              )}
             </div>
 
             {/* 1. UK Live Radio Presets (Urban, Hip-Hop & Mainstream) */}

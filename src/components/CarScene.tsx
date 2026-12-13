@@ -2,8 +2,17 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
+import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { RotateCcw } from 'lucide-react';
 import type { DashboardTheme } from '../types/theme';
+import {
+  DEFAULT_THEATRE_VISUAL_CONFIG,
+  TheatreVisualizer3D,
+  type TheatreVisualConfig,
+} from './TheatreVisualizer3D';
 
 export interface CarHotspotState {
   headlights: boolean;
@@ -20,7 +29,8 @@ export type CameraPreset =
   | 'interior'
   | 'lights'
   | 'doors'
-  | 'trunk';
+  | 'trunk'
+  | 'theatre';
 export type LayoutMode = 'horizontal-tablet' | 'horizontal-mobile' | 'vertical-mobile';
 
 interface CameraPresetConfig {
@@ -85,6 +95,12 @@ const CAMERA_PRESETS: Record<CameraPreset, CameraPresetConfig> = {
     autoRotate: false,
     label: 'Rear View',
   },
+  theatre: {
+    position: [3.25, 1.62, 7.65],
+    target: [0.45, 0.85, -0.35],
+    autoRotate: false,
+    label: 'Theatre Mode',
+  },
 };
 
 const CINEMATIC_MUSIC_ANGLES: Array<{ position: [number, number, number]; target: [number, number, number] }> = [
@@ -104,6 +120,10 @@ interface CarSceneProps {
   layoutMode: LayoutMode;
   cinematicMusicMode?: boolean;
   theme?: DashboardTheme;
+  theatreMode?: boolean;
+  theatreAudioPlaying?: boolean;
+  theatreVisualConfig?: TheatreVisualConfig;
+  theatreResetCamTrigger?: number;
 }
 
 declare global {
@@ -450,6 +470,10 @@ export const CarScene: React.FC<CarSceneProps> = ({
   layoutMode,
   cinematicMusicMode = false,
   theme = 'classic',
+  theatreMode = false,
+  theatreAudioPlaying = false,
+  theatreVisualConfig = DEFAULT_THEATRE_VISUAL_CONFIG,
+  theatreResetCamTrigger = 0,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef<CarHotspotState>(hotspotState);
@@ -458,6 +482,14 @@ export const CarScene: React.FC<CarSceneProps> = ({
   const showLaneLinesRef = useRef<boolean>(showLaneLines);
   const layoutModeRef = useRef<LayoutMode>(layoutMode);
   const themeRef = useRef<DashboardTheme>(theme);
+  const theatreModeRef = useRef<boolean>(theatreMode);
+  const theatreAudioPlayingRef = useRef<boolean>(theatreAudioPlaying);
+  const theatreVisualConfigRef = useRef<TheatreVisualConfig>(theatreVisualConfig);
+  const theatreVisRef = useRef<TheatreVisualizer3D | null>(null);
+  const floorPoolRef = useRef<THREE.Mesh | null>(null);
+  const rendererRef = useRef<THREE.WebGLRenderer | null>(null);
+  const bloomPassRef = useRef<UnrealBloomPass | null>(null);
+  const composerRef = useRef<EffectComposer | null>(null);
   const sceneRef = useRef<THREE.Scene | null>(null);
   const coolEnvRef = useRef<THREE.WebGLRenderTarget | null>(null);
   const warmEnvRef = useRef<THREE.WebGLRenderTarget | null>(null);
@@ -493,7 +525,7 @@ export const CarScene: React.FC<CarSceneProps> = ({
   const isUserOrbited = orbitedTrigger === presetTrigger;
 
   useEffect(() => {
-    if (!cinematicMusicMode) {
+    if (!cinematicMusicMode || theatreMode) {
       return;
     }
 
@@ -527,13 +559,14 @@ export const CarScene: React.FC<CarSceneProps> = ({
         controlsRef.current.autoRotate = false;
       }
     };
-  }, [cinematicMusicMode]);
+  }, [cinematicMusicMode, theatreMode]);
 
   const setOrbitLimits = (presetKey: CameraPreset, controls: OrbitControls) => {
     const isInterior = presetKey === 'interior';
-    controls.minDistance = isInterior ? 0.15 : 2.2;
-    controls.maxDistance = isInterior ? 2.1 : 18;
-    controls.maxPolarAngle = isInterior ? Math.PI - 0.12 : Math.PI / 2 - 0.025;
+    const isTheatre = presetKey === 'theatre';
+    controls.minDistance = isInterior ? 0.15 : isTheatre ? 3.2 : 2.2;
+    controls.maxDistance = isInterior ? 2.1 : isTheatre ? 12.0 : 18;
+    controls.maxPolarAngle = isInterior ? Math.PI - 0.12 : isTheatre ? Math.PI * 0.488 : Math.PI / 2 - 0.025;
     controls.minPolarAngle = 0.12;
     controls.rotateSpeed = isInterior ? -0.55 : 0.85;
   };
@@ -653,6 +686,42 @@ export const CarScene: React.FC<CarSceneProps> = ({
   }, [theme]);
 
   useEffect(() => {
+    theatreModeRef.current = theatreMode;
+    theatreAudioPlayingRef.current = theatreAudioPlaying;
+    theatreVisualConfigRef.current = theatreVisualConfig;
+
+    if (theatreVisRef.current) {
+      theatreVisRef.current.group.visible = theatreMode;
+      theatreVisRef.current.applyConfig(theatreVisualConfig);
+    }
+    if (floorPoolRef.current) {
+      floorPoolRef.current.visible = !theatreMode;
+    }
+    if (sceneRef.current && rendererRef.current) {
+      if (theatreMode) {
+        sceneRef.current.background = new THREE.Color(0x000000);
+        rendererRef.current.setClearColor(0x000000, 1);
+        rendererRef.current.toneMappingExposure = 1.04;
+      } else {
+        sceneRef.current.background = null;
+        rendererRef.current.setClearColor(0x000000, 0);
+        rendererRef.current.toneMappingExposure = 1.22;
+      }
+    }
+    if (controlsRef.current && theatreMode) {
+      controlsRef.current.autoRotate = Boolean(theatreVisualConfig.autoOrbit);
+      controlsRef.current.autoRotateSpeed = 0.75;
+    }
+    applyOffsetRef.current?.();
+  }, [theatreMode, theatreAudioPlaying, theatreVisualConfig]);
+
+  useEffect(() => {
+    if (theatreResetCamTrigger > 0 && theatreModeRef.current) {
+      triggerGlideToPreset('theatre');
+    }
+  }, [theatreResetCamTrigger]);
+
+  useEffect(() => {
     presetRef.current = cameraPreset;
     presetTriggerRef.current = presetTrigger;
     if (presetTrigger === 0) return;
@@ -708,7 +777,7 @@ export const CarScene: React.FC<CarSceneProps> = ({
         camera.setViewOffset(w, h, 0, h * 0.285, w, h);
       } else if (presetRef.current === 'carInfo') {
         camera.setViewOffset(w, h, 0, h * 0.17, w, h);
-      } else if (menuCollapsedRef.current) {
+      } else if (theatreModeRef.current || menuCollapsedRef.current) {
         camera.clearViewOffset();
       } else if (mode === 'horizontal-mobile') {
         camera.setViewOffset(w, h, w * 0.31, -h * 0.02, w, h);
@@ -731,7 +800,32 @@ export const CarScene: React.FC<CarSceneProps> = ({
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.22;
+    rendererRef.current = renderer;
     container.appendChild(renderer.domElement);
+
+    const theatreVis = new TheatreVisualizer3D();
+    theatreVis.group.visible = theatreModeRef.current;
+    theatreVis.applyConfig(theatreVisualConfigRef.current);
+    scene.add(theatreVis.group);
+    theatreVisRef.current = theatreVis;
+
+    if (theatreModeRef.current) {
+      scene.background = new THREE.Color(0x000000);
+      renderer.setClearColor(0x000000, 1);
+    }
+
+    const composer = new EffectComposer(renderer);
+    composer.addPass(new RenderPass(scene, camera));
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(container.clientWidth, container.clientHeight),
+      0.24,
+      0.34,
+      0.92
+    );
+    composer.addPass(bloomPass);
+    composer.addPass(new OutputPass());
+    composerRef.current = composer;
+    bloomPassRef.current = bloomPass;
 
     // Custom Automotive Softbox Studio Reflection Environment (cool & warm champagne variants)
     const coolEnvTarget = createAutomotiveStudioEnv(renderer, false);
@@ -822,7 +916,9 @@ export const CarScene: React.FC<CarSceneProps> = ({
     const floorPool = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 9.6), floorMat);
     floorPool.rotation.x = -Math.PI / 2;
     floorPool.position.y = 0.002;
+    floorPool.visible = !theatreModeRef.current;
     scene.add(floorPool);
+    floorPoolRef.current = floorPool;
 
     // Navigation floor compass / radar ring (fades in during Navigation preset)
     const navCompassTex = createNavCompassTexture();
@@ -1220,8 +1316,12 @@ export const CarScene: React.FC<CarSceneProps> = ({
 
     const handleResize = () => {
       if (!container) return;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
       applyCameraOffset();
-      renderer.setSize(container.clientWidth, container.clientHeight);
+      renderer.setSize(w, h);
+      composer.setSize(w, h);
+      bloomPass.setSize(w, h);
     };
     window.addEventListener('resize', handleResize);
     const resizeObserver =
@@ -1235,7 +1335,8 @@ export const CarScene: React.FC<CarSceneProps> = ({
 
     const animate = () => {
       animId = requestAnimationFrame(animate);
-      const t = clock.getElapsedTime();
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
       const s = stateRef.current;
 
       // Headlights + soft additive bloom halos
@@ -1297,7 +1398,14 @@ export const CarScene: React.FC<CarSceneProps> = ({
       }
 
       controls.update();
-      renderer.render(scene, camera);
+      if (theatreModeRef.current) {
+        const flash = theatreVis.update(dt, t, theatreAudioPlayingRef.current);
+        bloomPass.strength =
+          (0.24 + Math.min(0.10, flash * 0.35)) * theatreVisualConfigRef.current.glowIntensity;
+        composer.render();
+      } else {
+        renderer.render(scene, camera);
+      }
     };
 
     animate();
@@ -1333,6 +1441,13 @@ export const CarScene: React.FC<CarSceneProps> = ({
       warmEnvTarget.dispose();
       coolEnvRef.current = null;
       warmEnvRef.current = null;
+      theatreVis.dispose();
+      theatreVisRef.current = null;
+      floorPoolRef.current = null;
+      composer.dispose();
+      composerRef.current = null;
+      bloomPassRef.current = null;
+      rendererRef.current = null;
       renderer.dispose();
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement);

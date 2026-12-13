@@ -17,6 +17,84 @@ const ICY_ALLOWED_HOSTS = new Set([
   'edge-bauerall-01-gos2.sharp-stream.com',
 ])
 
+const AUDIO_PROXY_ALLOWED_HOSTS = new Set([
+  ...ICY_ALLOWED_HOSTS,
+  'stream.live.vc.bbcmedia.co.uk',
+  'as-hls-ww-live.akamaized.net',
+])
+
+function proxyRadioAudioStream(
+  targetUrl: string,
+  clientReq: IncomingMessage,
+  clientRes: ServerResponse,
+  hops = 0
+): void {
+  if (hops > 3) {
+    clientRes.statusCode = 502
+    clientRes.end('Too many redirects')
+    return
+  }
+  let parsed: URL
+  try {
+    parsed = new URL(targetUrl)
+  } catch {
+    clientRes.statusCode = 400
+    clientRes.end('Invalid URL')
+    return
+  }
+  if (parsed.protocol !== 'https:' || (hops === 0 && !AUDIO_PROXY_ALLOWED_HOSTS.has(parsed.hostname))) {
+    clientRes.statusCode = 403
+    clientRes.end('Host not allowed')
+    return
+  }
+
+  const upstreamReq = https.get(
+    targetUrl,
+    {
+      headers: {
+        'User-Agent': 'QashqaiDashboard/3.1',
+      },
+      timeout: 12000,
+    },
+    (upstreamRes) => {
+      const code = upstreamRes.statusCode ?? 200
+      if ([301, 302, 307, 308].includes(code) && upstreamRes.headers.location) {
+        const nextUrl = new URL(upstreamRes.headers.location, targetUrl).toString()
+        upstreamRes.resume()
+        proxyRadioAudioStream(nextUrl, clientReq, clientRes, hops + 1)
+        return
+      }
+      clientRes.statusCode = code
+      clientRes.setHeader('Access-Control-Allow-Origin', '*')
+      clientRes.setHeader('Cache-Control', 'no-store')
+      clientRes.setHeader(
+        'Content-Type',
+        upstreamRes.headers['content-type'] || 'audio/mpeg'
+      )
+      upstreamRes.pipe(clientRes)
+    }
+  )
+
+  upstreamReq.on('timeout', () => {
+    upstreamReq.destroy()
+    if (!clientRes.headersSent) {
+      clientRes.statusCode = 504
+      clientRes.end('Upstream timeout')
+    }
+  })
+
+  upstreamReq.on('error', () => {
+    if (!clientRes.headersSent) {
+      clientRes.statusCode = 502
+      clientRes.end('Upstream error')
+    }
+  })
+
+  clientReq.on('close', () => {
+    upstreamReq.destroy()
+  })
+}
+
 function fetchIcyStreamTitle(targetUrl: string): Promise<string | null> {
   return new Promise((resolve) => {
     let parsed: URL
@@ -119,7 +197,17 @@ function attachIcyMiddleware(middlewares: {
   use: (fn: (req: IncomingMessage, res: ServerResponse, next: () => void) => void) => void
 }) {
   middlewares.use((req, res, next) => {
-    if (!req.url || !req.url.startsWith('/api/radio-icy')) {
+    if (!req.url) {
+      next()
+      return
+    }
+    if (req.url.startsWith('/api/radio-audio')) {
+      const reqUrl = new URL(req.url, 'http://localhost')
+      const target = reqUrl.searchParams.get('url') || ''
+      proxyRadioAudioStream(target, req, res)
+      return
+    }
+    if (!req.url.startsWith('/api/radio-icy')) {
       next()
       return
     }
