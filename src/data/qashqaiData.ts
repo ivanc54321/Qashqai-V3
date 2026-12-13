@@ -28,8 +28,8 @@ export const RADIO_STATIONS: RadioStation[] = [
     bgImage: './images/radio/1xtra.jpg',
     bbcServiceId: 'bbc_1xtra',
     streams: [
-      'https://stream.live.vc.bbcmedia.co.uk/bbc_1xtra',
       'https://as-hls-ww-live.akamaized.net/pool_92079267/live/ww/bbc_1xtra/bbc_1xtra.isml/bbc_1xtra-audio%3d128000.norewind.m3u8',
+      'https://stream.live.vc.bbcmedia.co.uk/bbc_1xtra',
     ],
   },
   {
@@ -184,8 +184,8 @@ export const RADIO_STATIONS: RadioStation[] = [
     bgImage: './images/radio/bbc-r2.jpg',
     bbcServiceId: 'bbc_radio_two',
     streams: [
-      'https://stream.live.vc.bbcmedia.co.uk/bbc_radio_two',
       'https://as-hls-ww-live.akamaized.net/pool_74208725/live/ww/bbc_radio_two/bbc_radio_two.isml/bbc_radio_two-audio%3d128000.norewind.m3u8',
+      'https://stream.live.vc.bbcmedia.co.uk/bbc_radio_two',
     ],
   },
 ];

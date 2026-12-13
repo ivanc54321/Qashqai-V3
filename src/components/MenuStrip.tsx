@@ -557,7 +557,22 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
     };
   }, []);
 
+  const streamFallbackRef = useRef<(() => void) | null>(null);
+  const streamTimeoutRef = useRef<number | null>(null);
+  const workingStreamCacheRef = useRef<
+    Map<string, { idx: number; mode: 'cors' | 'proxy' | 'nocors' }>
+  >(new Map());
+
+  const clearStreamTimer = useCallback(() => {
+    if (streamTimeoutRef.current !== null) {
+      window.clearTimeout(streamTimeoutRef.current);
+      streamTimeoutRef.current = null;
+    }
+  }, []);
+
   const stopAudio = useCallback(() => {
+    clearStreamTimer();
+    streamFallbackRef.current = null;
     if (hlsRef.current) {
       hlsRef.current.destroy();
       hlsRef.current = null;
@@ -571,13 +586,25 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
     setActiveAudioSource('none');
     setRadioStatus('idle');
     setLocalPlaying(false);
-  }, []);
+  }, [clearStreamTimer]);
 
   const startStationStreamAt = useCallback(
     (station: RadioStation, initialIdx: number) => {
-      const tryStream = (idx: number, mode: 'cors' | 'proxy' | 'nocors' = 'cors') => {
+      const hasLocalProxy =
+        typeof window !== 'undefined' &&
+        (window.location.hostname === 'localhost' ||
+          window.location.hostname === '127.0.0.1' ||
+          /^192\.168\./.test(window.location.hostname));
+
+      const defaultModeForUrl = (rawUrl: string): 'cors' | 'proxy' | 'nocors' => {
+        if (rawUrl.includes('.m3u8')) return 'cors';
+        return hasLocalProxy ? 'proxy' : 'nocors';
+      };
+
+      const tryStream = (idx: number, mode: 'cors' | 'proxy' | 'nocors') => {
         const audio = audioRef.current;
         if (!audio) return;
+        clearStreamTimer();
         if (hlsRef.current) {
           hlsRef.current.destroy();
           hlsRef.current = null;
@@ -599,38 +626,58 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
         attachAudioAnalyser(audio);
         resumeAudioAnalyser();
 
+        let settled = false;
         const fallbackOrError = () => {
-          if (activeSourceRef.current !== 'radio') return;
-          if (
-            mode === 'cors' &&
-            !rawUrl.includes('.m3u8') &&
-            window.location.protocol.startsWith('http')
-          ) {
-            tryStream(idx, 'proxy');
-            return;
-          }
-          if (mode !== 'nocors' && !rawUrl.includes('.m3u8')) {
+          if (settled || activeSourceRef.current !== 'radio') return;
+          settled = true;
+          clearStreamTimer();
+          if (mode === 'proxy' && !rawUrl.includes('.m3u8')) {
             tryStream(idx, 'nocors');
             return;
           }
+          if (mode === 'cors' && !rawUrl.includes('.m3u8')) {
+            tryStream(idx, hasLocalProxy ? 'proxy' : 'nocors');
+            return;
+          }
           if (idx + 1 < station.streams.length) {
-            tryStream(idx + 1, 'cors');
+            const nextUrl = station.streams[idx + 1];
+            tryStream(idx + 1, defaultModeForUrl(nextUrl));
           } else {
             setRadioStatus('error');
           }
         };
+
+        streamFallbackRef.current = () => {
+          workingStreamCacheRef.current.delete(station.id);
+          fallbackOrError();
+        };
+
+        // Fast 3.2s failover if a stream stalls before playing
+        streamTimeoutRef.current = window.setTimeout(() => {
+          if (!settled && activeSourceRef.current === 'radio' && audio.paused) {
+            fallbackOrError();
+          }
+        }, 3200);
 
         if (
           rawUrl.includes('.m3u8') &&
           !audio.canPlayType('application/vnd.apple.mpegurl') &&
           Hls.isSupported()
         ) {
-          const hls = new Hls({ enableWorker: true });
+          const hls = new Hls({
+            enableWorker: true,
+            lowLatencyMode: true,
+            maxBufferLength: 6,
+            maxMaxBufferLength: 12,
+            backBufferLength: 0,
+          });
           hlsRef.current = hls;
           hls.loadSource(rawUrl);
           hls.attachMedia(audio);
           hls.on(Hls.Events.MANIFEST_PARSED, () => {
-            audio.play().catch(fallbackOrError);
+            audio.play().then(() => {
+              workingStreamCacheRef.current.set(station.id, { idx, mode });
+            }).catch(fallbackOrError);
           });
           hls.on(Hls.Events.ERROR, (_evt, data) => {
             if (data.fatal) {
@@ -643,11 +690,23 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
         }
 
         audio.src = url;
-        audio.play().catch(fallbackOrError);
+        audio
+          .play()
+          .then(() => {
+            workingStreamCacheRef.current.set(station.id, { idx, mode });
+          })
+          .catch(fallbackOrError);
       };
-      tryStream(initialIdx);
+
+      const cached = initialIdx === 0 ? workingStreamCacheRef.current.get(station.id) : undefined;
+      if (cached && cached.idx < station.streams.length) {
+        tryStream(cached.idx, cached.mode);
+      } else {
+        const firstUrl = station.streams[initialIdx] ?? '';
+        tryStream(initialIdx, defaultModeForUrl(firstUrl));
+      }
     },
-    [volume]
+    [volume, clearStreamTimer]
   );
 
   const handleToggleStation = useCallback(
@@ -1614,6 +1673,7 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
           ref={audioRef}
           preload="none"
           onPlaying={(e) => {
+            clearStreamTimer();
             attachAudioAnalyser(e.currentTarget);
             resumeAudioAnalyser();
             if (activeSourceRef.current === 'radio') setRadioStatus('playing');
@@ -1647,6 +1707,10 @@ export const MenuStrip: React.FC<MenuStripProps> = ({
           }}
           onError={() => {
             if (activeSourceRef.current === 'radio') {
+              if (streamFallbackRef.current) {
+                streamFallbackRef.current();
+                return;
+              }
               const nextIdx = streamIdxRef.current + 1;
               if (nextIdx < activeStationRef.current.streams.length) {
                 startStationStreamAt(activeStationRef.current, nextIdx);
