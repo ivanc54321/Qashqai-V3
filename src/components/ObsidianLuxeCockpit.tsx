@@ -13,6 +13,7 @@ import {
   Menu,
   Mic,
   Minus,
+  Moon,
   Navigation,
   Palette,
   PanelBottomClose,
@@ -25,6 +26,8 @@ import {
   Signal,
   SkipBack,
   SkipForward,
+  Sparkles,
+  Sun,
   Volume2,
   VolumeX,
   Wifi,
@@ -44,6 +47,12 @@ import {
   SurroundLensMotif,
 } from './ObsidianIcons';
 import { ObsidianNavMap } from './ObsidianNavMap';
+import {
+  DEFAULT_THEATRE_VISUAL_CONFIG,
+  THEATRE_SHADER_PRESETS,
+  type TheatreShaderPreset,
+  type TheatreVisualConfig,
+} from './TheatreVisualizer3D';
 
 export interface ObsidianLuxeCockpitProps {
   activeTab: TabKey;
@@ -72,6 +81,10 @@ export interface ObsidianLuxeCockpitProps {
   theatreMediaMode?: 'radio' | 'spotify';
   onSelectTheatreMediaMode?: (mode: 'radio' | 'spotify') => void;
   onExitTheatre?: () => void;
+  nightDim?: boolean;
+  onToggleNightDim?: () => void;
+  theatreVisualConfig?: TheatreVisualConfig;
+  onChangeTheatreVisualConfig?: (next: TheatreVisualConfig) => void;
   children?: React.ReactNode;
 }
 
@@ -108,6 +121,10 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
   theatreMediaMode = 'radio',
   onSelectTheatreMediaMode,
   onExitTheatre,
+  nightDim = false,
+  onToggleNightDim,
+  theatreVisualConfig = DEFAULT_THEATRE_VISUAL_CONFIG,
+  onChangeTheatreVisualConfig,
   children,
 }) => {
   const [now, setNow] = useState(() => new Date());
@@ -552,7 +569,7 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
       </div>
 
       {/* Bottom Stack: Toggleable Media Bar + Slide-Up Controls Drawer + Minimal Metallic Climate Dock */}
-      <div className="pointer-events-auto shrink-0 flex flex-col bg-black/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-18px_44px_rgba(0,0,0,0.92)]">
+      <div className="pointer-events-auto relative z-40 shrink-0 flex flex-col bg-black/95 pb-[env(safe-area-inset-bottom)] shadow-[0_-18px_44px_rgba(0,0,0,0.92)]">
         {/* Music Player Bar — visible when Media button is pressed OR on vertical mobile, hidden when Media side panel is open */}
         <div
           className={`overflow-hidden transition-all duration-300 ease-out ${
@@ -789,41 +806,201 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
             </div>
             </div>
 
-            {/* Direct Theme Selector Row inside Burger Menu */}
-            <div className="flex flex-wrap items-center gap-1.5 border-t border-white/[0.06] pt-2">
-              <span className="inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-[#8d887f] shrink-0 mr-1">
-                <Palette className="h-3 w-3 text-[#d4b483]" />
-                Theme:
-              </span>
-              {(
-                [
-                  { id: 'obsidian-luxe', label: 'Obsidian Luxe' },
-                  { id: 'classic', label: 'Classic' },
-                  { id: 'agama', label: 'AGAMA' },
-                  { id: 'volt', label: 'Volt' },
-                  { id: 'vivid', label: 'Vivid' },
-                ] as const
-              ).map(({ id, label }) => {
-                const isSelected = theme === id;
-                return (
+            {/* Direct Theme & Display Customizations Row inside Burger Menu */}
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-[#8d887f] shrink-0 mr-1">
+                  <Palette className="h-3 w-3 text-[#d4b483]" />
+                  Theme:
+                </span>
+                {(
+                  [
+                    { id: 'obsidian-luxe', label: 'Obsidian Luxe' },
+                    { id: 'classic', label: 'Classic' },
+                    { id: 'agama', label: 'AGAMA' },
+                    { id: 'volt', label: 'Volt' },
+                    { id: 'vivid', label: 'Vivid' },
+                  ] as const
+                ).map(({ id, label }) => {
+                  const isSelected = theme === id;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => {
+                        onSelectTheme(id);
+                        setBottomDrawerOpen(false);
+                      }}
+                      className={`btn-shine shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
+                        isSelected
+                          ? 'bg-[#d4b483]/20 text-[#f0d9b5]'
+                          : 'bg-white/[0.04] text-[#b5afa5] hover:bg-white/[0.08] hover:text-white'
+                      }`}
+                    >
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className="flex items-center gap-2">
+                {onToggleNightDim && (
                   <button
-                    key={id}
                     type="button"
-                    onClick={() => {
-                      onSelectTheme(id);
-                      setBottomDrawerOpen(false);
-                    }}
-                    className={`btn-shine shrink-0 rounded-lg px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
-                      isSelected
+                    onClick={onToggleNightDim}
+                    className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-medium transition cursor-pointer ${
+                      nightDim
                         ? 'bg-[#d4b483]/20 text-[#f0d9b5]'
                         : 'bg-white/[0.04] text-[#b5afa5] hover:bg-white/[0.08] hover:text-white'
                     }`}
+                    title="Toggle Night Dimmer"
                   >
-                    {label}
+                    {nightDim ? (
+                      <Moon className="h-3 w-3 text-[#d4b483]" />
+                    ) : (
+                      <Sun className="h-3 w-3 text-[#d4b483]" />
+                    )}
+                    <span>{nightDim ? 'Night Dim: ON' : 'HUD Bright'}</span>
                   </button>
-                );
-              })}
+                )}
+
+                {/* Passenger Dual-Zone Climate Control (moved from footer) */}
+                <div className="flex items-center gap-1 rounded-lg bg-white/[0.04] px-2 py-1">
+                  <span className="text-[10px] uppercase tracking-wider text-[#8d887f] mr-0.5">
+                    Pass
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChangePassengerTemp(Math.max(16, Number((passengerTemp - 0.5).toFixed(1))))
+                    }
+                    className="flex h-5 w-5 items-center justify-center rounded text-xs text-[#b5afa5] hover:bg-white/10 hover:text-white cursor-pointer"
+                    aria-label="Decrease passenger temperature"
+                  >
+                    −
+                  </button>
+                  <span className="text-[11px] font-medium tabular-nums text-[#e5e2dc] px-0.5">
+                    {passengerTemp.toFixed(1)}°C
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onChangePassengerTemp(Math.min(28, Number((passengerTemp + 0.5).toFixed(1))))
+                    }
+                    className="flex h-5 w-5 items-center justify-center rounded text-xs text-[#b5afa5] hover:bg-white/10 hover:text-white cursor-pointer"
+                    aria-label="Increase passenger temperature"
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
             </div>
+
+            {/* 3D Equalizer & Visualizer Customizations Row */}
+            {onChangeTheatreVisualConfig && (
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.06] pt-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1 text-[10px] font-medium uppercase tracking-wider text-[#8d887f] shrink-0">
+                    <Sparkles className="h-3 w-3 text-[#d4b483]" />
+                    Equalizer:
+                  </span>
+                  <select
+                    value={theatreVisualConfig.preset}
+                    onChange={(e) => {
+                      const key = e.target.value as TheatreShaderPreset;
+                      const p = THEATRE_SHADER_PRESETS[key];
+                      if (p) {
+                        onChangeTheatreVisualConfig({
+                          ...theatreVisualConfig,
+                          preset: key,
+                          accentColor: p.hex,
+                          rainbowMode: p.rainbow,
+                        });
+                      }
+                    }}
+                    className="rounded-lg border border-white/10 bg-[#141418] px-2 py-1 text-[11px] text-[#e5e2dc] outline-none cursor-pointer"
+                    aria-label="Equalizer shader preset"
+                  >
+                    {Object.entries(THEATRE_SHADER_PRESETS).map(([key, p]) => (
+                      <option key={key} value={key}>
+                        {p.label}
+                      </option>
+                    ))}
+                  </select>
+                  <label className="flex items-center gap-1.5 text-[10px] text-[#b5afa5]">
+                    <span>Glow</span>
+                    <input
+                      type="range"
+                      min="0.2"
+                      max="2.0"
+                      step="0.05"
+                      value={theatreVisualConfig.glowIntensity}
+                      onChange={(e) =>
+                        onChangeTheatreVisualConfig({
+                          ...theatreVisualConfig,
+                          glowIntensity: parseFloat(e.target.value),
+                        })
+                      }
+                      className="w-16 accent-[#d4b483] cursor-pointer"
+                    />
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {[
+                    {
+                      label: `Grid: ${theatreVisualConfig.showGrid ? 'ON' : 'OFF'}`,
+                      active: theatreVisualConfig.showGrid,
+                      onClick: () =>
+                        onChangeTheatreVisualConfig({
+                          ...theatreVisualConfig,
+                          showGrid: !theatreVisualConfig.showGrid,
+                        }),
+                    },
+                    {
+                      label: `Reflections: ${theatreVisualConfig.showReflections ? 'ON' : 'OFF'}`,
+                      active: theatreVisualConfig.showReflections,
+                      onClick: () =>
+                        onChangeTheatreVisualConfig({
+                          ...theatreVisualConfig,
+                          showReflections: !theatreVisualConfig.showReflections,
+                        }),
+                    },
+                    {
+                      label: `Peak Caps: ${theatreVisualConfig.showPeakCaps ? 'ON' : 'OFF'}`,
+                      active: theatreVisualConfig.showPeakCaps,
+                      onClick: () =>
+                        onChangeTheatreVisualConfig({
+                          ...theatreVisualConfig,
+                          showPeakCaps: !theatreVisualConfig.showPeakCaps,
+                        }),
+                    },
+                    {
+                      label: `Auto-Orbit: ${theatreVisualConfig.autoOrbit ? 'ON' : 'OFF'}`,
+                      active: theatreVisualConfig.autoOrbit,
+                      onClick: () =>
+                        onChangeTheatreVisualConfig({
+                          ...theatreVisualConfig,
+                          autoOrbit: !theatreVisualConfig.autoOrbit,
+                        }),
+                    },
+                  ].map((item) => (
+                    <button
+                      key={item.label}
+                      type="button"
+                      onClick={item.onClick}
+                      className={`rounded-lg px-2 py-1 text-[10px] font-medium transition cursor-pointer ${
+                        item.active
+                          ? 'bg-[#d4b483]/20 text-[#f0d9b5]'
+                          : 'bg-white/[0.04] text-[#9a958d] hover:bg-white/[0.08] hover:text-white'
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
@@ -1015,53 +1192,23 @@ export const ObsidianLuxeCockpit: React.FC<ObsidianLuxeCockpitProps> = ({
                   <MetallicCarIcon active={!isBentoHome && activeTab === 'overview'} />
                 </span>
               </button>
-              <button
-                type="button"
-                onClick={() => setBottomDrawerOpen((o) => !o)}
-                className={`flex h-11 w-11 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full transition active:scale-95 cursor-pointer ${
-                  bottomDrawerOpen
-                    ? 'bg-[#d4b483]/20 text-[#f0d9b5]'
-                    : 'bg-white/[0.06] text-[#9a958d] hover:text-white'
-                }`}
-                title={bottomDrawerOpen ? 'Close Bottom Menu' : 'Open Bottom Menu'}
-                aria-label={bottomDrawerOpen ? 'Close Bottom Menu' : 'Open Bottom Menu'}
-              >
-                <Menu className="h-5 w-5 sm:h-4 sm:w-4" />
-              </button>
             </div>
           )}
 
-          {/* Passenger Climate (hidden on vertical-mobile) */}
-          {layoutMode !== 'vertical-mobile' && (
-            <div className="flex items-center gap-0.5 shrink-0">
-              <button
-                type="button"
-                onClick={() =>
-                  onChangePassengerTemp(Math.max(16, Number((passengerTemp - 0.5).toFixed(1))))
-                }
-                className="px-1 py-1 text-xs text-transparent hover:text-[#9a958d] transition cursor-pointer"
-                aria-label="Decrease passenger temperature"
-                title="Decrease Passenger Temp"
-              >
-                −
-              </button>
-              <span className="text-xs sm:text-sm font-normal tabular-nums text-[#e5e2dc]">
-                {passengerTemp.toFixed(1)}
-                <span className="ml-0.5 text-[10px] text-[#9a958d]">°C</span>
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  onChangePassengerTemp(Math.min(28, Number((passengerTemp + 0.5).toFixed(1))))
-                }
-                className="px-1 py-1 text-xs text-transparent hover:text-[#9a958d] transition cursor-pointer"
-                aria-label="Increase passenger temperature"
-                title="Increase Passenger Temp"
-              >
-                +
-              </button>
-            </div>
-          )}
+          {/* Right: Burger Menu Button (replaces Passenger 22.0°C readout) */}
+          <button
+            type="button"
+            onClick={() => setBottomDrawerOpen((o) => !o)}
+            className={`flex h-10 w-10 sm:h-8 sm:w-8 shrink-0 items-center justify-center rounded-full transition active:scale-95 cursor-pointer ${
+              bottomDrawerOpen
+                ? 'bg-[#d4b483]/20 text-[#f0d9b5]'
+                : 'bg-white/[0.06] text-[#9a958d] hover:text-white'
+            }`}
+            title={bottomDrawerOpen ? 'Close Menu' : 'Open Customizations & Menu'}
+            aria-label={bottomDrawerOpen ? 'Close Menu' : 'Open Customizations & Menu'}
+          >
+            <Menu className="h-4 w-4" />
+          </button>
         </footer>
       </div>
     </div>

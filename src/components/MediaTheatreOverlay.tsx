@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import {
   AudioLines,
+  ChevronDown,
+  ChevronUp,
   Heart,
   Loader2,
   PanelBottomClose,
@@ -74,6 +76,7 @@ export const MediaTheatreOverlay: React.FC<MediaTheatreOverlayProps> = ({
 }) => {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [eqOpen, setEqOpen] = useState(false);
+  const [accordionMinimized, setAccordionMinimized] = useState(false);
   const [eqGains, setEqGains] = useState<number[]>([0, 0, 0, 0, 0]);
   const [progressPct, setProgressPct] = useState(56);
 
@@ -299,10 +302,30 @@ export const MediaTheatreOverlay: React.FC<MediaTheatreOverlayProps> = ({
         </div>
       </div>
 
-      {/* Middle Stage (transparent for 360° orbit) + Bottom-Right CollapsingRadioCards / Spotify */}
+      {/* Middle Stage (transparent for 360° orbit) + Collapsible Bottom-Right CollapsingRadioCards / Spotify */}
       <div className="flex-1 min-h-0 flex items-end justify-end pb-3">
-        {mediaMode === 'radio' ? (
-          <div className="pointer-events-auto w-full max-w-[475px] rounded-2xl bg-black/40 p-2 backdrop-blur-md">
+        {accordionMinimized ? (
+          <button
+            type="button"
+            onClick={() => setAccordionMinimized(false)}
+            className="pointer-events-auto inline-flex items-center gap-1.5 bg-transparent border-0 px-2 py-1 text-[11px] font-semibold tracking-wide text-[#f0d9b5]/85 hover:text-[#f5dfb8] transition cursor-pointer drop-shadow-[0_1px_6px_rgba(0,0,0,0.9)]"
+            title={mediaMode === 'radio' ? 'Show Stations' : 'Show Spotify'}
+            aria-label={mediaMode === 'radio' ? 'Show Stations' : 'Show Spotify'}
+          >
+            <ChevronUp className="h-3.5 w-3.5 text-[#d4b483]" />
+            <span>{mediaMode === 'radio' ? 'Stations' : 'Spotify'}</span>
+          </button>
+        ) : mediaMode === 'radio' ? (
+          <div className="pointer-events-auto relative w-full max-w-[475px] rounded-2xl bg-black/40 p-2 backdrop-blur-md">
+            <button
+              type="button"
+              onClick={() => setAccordionMinimized(true)}
+              className="absolute right-2.5 top-2 z-10 flex h-5 w-5 items-center justify-center rounded-md bg-transparent text-white/50 hover:text-white transition cursor-pointer"
+              title="Minimize Stations to show full car & visualizer"
+              aria-label="Minimize Stations"
+            >
+              <ChevronDown className="h-3.5 w-3.5" />
+            </button>
             <CollapsingRadioCards
               stations={stations}
               activeStationId={activeStation.id}
@@ -313,7 +336,16 @@ export const MediaTheatreOverlay: React.FC<MediaTheatreOverlayProps> = ({
             />
           </div>
         ) : (
-          <div className="pointer-events-auto w-full max-w-[440px] max-h-[340px] overflow-y-auto rounded-2xl border border-white/12 bg-black/78 p-3 backdrop-blur-xl shadow-2xl">
+          <div className="pointer-events-auto relative w-full max-w-[440px] max-h-[340px] overflow-y-auto rounded-2xl border border-white/12 bg-black/78 p-3 backdrop-blur-xl shadow-2xl">
+            <button
+              type="button"
+              onClick={() => setAccordionMinimized(true)}
+              className="sticky top-0 float-right z-10 flex h-6 w-6 items-center justify-center rounded-md bg-black/50 text-white/60 hover:text-white transition cursor-pointer"
+              title="Minimize Spotify to show full car & visualizer"
+              aria-label="Minimize Spotify"
+            >
+              <ChevronDown className="h-3.5 w-3.5" />
+            </button>
             <StreamingAppsPanel mode="spotify" isCompact onStopRadio={onStopRadio} />
           </div>
         )}

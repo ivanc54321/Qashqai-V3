@@ -1002,6 +1002,17 @@ export function App() {
             setMediaTheatreMode(false);
             handleSelectCameraPreset('media');
           }}
+          nightDim={nightDim}
+          onToggleNightDim={() => setNightDim((d) => !d)}
+          theatreVisualConfig={theatreVisualConfig}
+          onChangeTheatreVisualConfig={(next) => {
+            setTheatreVisualConfig(next);
+            try {
+              localStorage.setItem('qashqai_theatre_visual_v1', JSON.stringify(next));
+            } catch {
+              // Ignore storage quota errors
+            }
+          }}
         >
           {menuStripNode}
         </ObsidianLuxeCockpit>
